@@ -1,0 +1,917 @@
+<!doctype html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ingangscontrole — DGS</title>
+<style>
+/* Huisstijl DGS: donkergroen #375623, koraal #E8654A, crème #F5EFE6 */
+* { box-sizing: border-box; }
+body { margin:0; font-family:"Segoe UI",system-ui,-apple-system,sans-serif; background:#F5EFE6; color:#26301c; }
+.topbalk { background:#375623; color:#fff; display:flex; align-items:center; justify-content:space-between; padding:.8rem 1.4rem; flex-wrap:wrap; gap:.5rem; }
+.logo { color:#fff; text-decoration:none; font-weight:800; letter-spacing:.05em; font-size:1.15rem; text-transform:uppercase; cursor:pointer; }
+.logo span { color:#E8654A; }
+.nav-link { color:#fff; text-decoration:none; background:rgba(255,255,255,.14); padding:.45rem 1rem; border-radius:999px; font-weight:600; margin-left:.5rem; cursor:pointer; display:inline-block; }
+.nav-link:hover { background:#E8654A; }
+.inhoud { max-width:1080px; margin:0 auto; padding:1.4rem 1rem 4rem; }
+h1,h2 { text-transform:uppercase; font-weight:800; letter-spacing:.03em; color:#375623; }
+h1 { font-size:1.5rem; } h2 { font-size:1.1rem; }
+.sectielabel { display:inline-block; background:#E8654A; color:#fff; font-weight:700; text-transform:uppercase; letter-spacing:.04em; font-size:.85rem; padding:.35rem 1rem; border-radius:999px; margin-bottom:.7rem; }
+.kaart { background:#fff; border-radius:12px; padding:1.1rem 1.3rem; margin-bottom:1.2rem; box-shadow:0 1px 4px rgba(55,86,35,.12); }
+.zoekblok { text-align:center; padding:3rem 1rem; }
+.zoekblok input[type=text] { font-size:1.6rem; padding:.8rem 1.2rem; width:min(480px,90%); border:3px solid #375623; border-radius:12px; text-align:center; }
+.zoekblok button { margin-top:1rem; }
+.knop { display:inline-block; background:#375623; color:#fff; border:none; font-size:1.05rem; font-weight:700; padding:.7rem 1.6rem; border-radius:999px; cursor:pointer; text-decoration:none; text-transform:uppercase; letter-spacing:.03em; }
+.knop:hover { background:#2a421b; }
+.knop.accent { background:#E8654A; } .knop.accent:hover { background:#d05238; }
+.knop.klein { font-size:.85rem; padding:.4rem 1rem; }
+.knop.stil { background:#8a927f; }
+.knop:disabled { opacity:.6; cursor:default; }
+.melding { background:#dfeccf; border-left:5px solid #375623; padding:.7rem 1rem; border-radius:8px; margin-bottom:1rem; }
+.melding.fout { background:#fbdad2; border-left-color:#E8654A; }
+.veldenlijst { margin:0; }
+.veldenlijst dt { font-weight:700; color:#375623; margin-top:.5rem; }
+.veldenlijst dd { margin:.1rem 0 0; }
+.fotoraster { display:grid; grid-template-columns:repeat(auto-fill,minmax(160px,1fr)); gap:.7rem; }
+.fotoraster img { width:100%; height:130px; object-fit:cover; border-radius:8px; cursor:zoom-in; border:2px solid #e3ddd0; }
+.fotoraster figure { margin:0; } .fotoraster figcaption { font-size:.8rem; color:#6b7360; text-align:center; }
+.checklist { list-style:none; padding:0; margin:.3rem 0 0; }
+.checklist li { padding:.3rem 0 .3rem 1.8rem; position:relative; border-bottom:1px dashed #e3ddd0; }
+.checklist li::before { content:"✓"; position:absolute; left:.2rem; color:#E8654A; font-weight:800; }
+.extra-punt { font-style:italic; } .extra-punt::before { content:"+" !important; }
+.lightbox { display:none; position:fixed; inset:0; background:rgba(38,48,28,.85); z-index:50; align-items:center; justify-content:center; cursor:zoom-out; }
+.lightbox.open { display:flex; } .lightbox img { max-width:92vw; max-height:92vh; border-radius:8px; }
+label.veld { display:block; font-weight:700; color:#375623; margin:.8rem 0 .2rem; }
+input[type=text],input[type=number],input[type=date],input[type=datetime-local],select,textarea { width:100%; padding:.55rem .7rem; border:2px solid #cfd6c4; border-radius:8px; font-size:1rem; font-family:inherit; background:#fff; }
+textarea { min-height:90px; }
+.radiogroep { display:flex; gap:1rem; margin-top:.3rem; }
+.radiogroep label { flex:1; border:2px solid #cfd6c4; border-radius:10px; padding:.7rem; text-align:center; font-weight:700; cursor:pointer; background:#fff; }
+.radiogroep input { margin-right:.4rem; }
+.radiogroep label.sel-ok { background:#dfeccf; border-color:#375623; }
+.radiogroep label.sel-af { background:#fbdad2; border-color:#E8654A; }
+.formregel-2 { display:grid; grid-template-columns:1fr 1fr; gap:1rem; }
+@media (max-width:640px){ .formregel-2 { grid-template-columns:1fr; } }
+table.lijst { width:100%; border-collapse:collapse; background:#fff; border-radius:10px; overflow:hidden; }
+table.lijst th { background:#375623; color:#fff; text-align:left; padding:.55rem .7rem; font-size:.85rem; text-transform:uppercase; }
+table.lijst td { padding:.5rem .7rem; border-bottom:1px solid #eee7da; font-size:.95rem; }
+table.lijst tr:hover td { background:#faf6ee; }
+.badge { display:inline-block; border-radius:999px; font-size:.78rem; font-weight:700; padding:.15rem .7rem; }
+.badge.goed { background:#dfeccf; color:#375623; } .badge.matig { background:#fdeecb; color:#8a6414; }
+.badge.fout { background:#fbdad2; color:#a33a24; } .badge.neutraal { background:#e7e3d8; color:#55604a; }
+.tellers { display:flex; gap:1rem; flex-wrap:wrap; margin-bottom:1rem; }
+.teller { background:#375623; color:#fff; border-radius:12px; padding:.8rem 1.3rem; min-width:140px; }
+.teller .waarde { font-size:1.7rem; font-weight:800; } .teller .label { font-size:.8rem; text-transform:uppercase; opacity:.85; }
+.filterbalk { display:flex; gap:.7rem; flex-wrap:wrap; align-items:flex-end; margin-bottom:1rem; }
+.filterbalk > div { flex:1; min-width:130px; } .filterbalk label { font-size:.8rem; font-weight:700; color:#375623; display:block; }
+.fotobeheer { display:flex; flex-wrap:wrap; gap:.8rem; }
+.fotobeheer .fotokaart { background:#faf6ee; border-radius:10px; padding:.5rem; width:150px; text-align:center; }
+.fotobeheer img { width:100%; height:100px; object-fit:cover; border-radius:6px; cursor:zoom-in; }
+.fotobeheer select { margin-top:.3rem; font-size:.85rem; padding:.25rem; }
+.fotobeheer .verwijder { font-size:.8rem; margin-top:.3rem; display:block; }
+.opslagbadge { font-size:.72rem; background:rgba(255,255,255,.14); padding:.3rem .7rem; border-radius:999px; }
+.spinner { display:inline-block; width:1rem; height:1rem; border:3px solid #cfd6c4; border-top-color:#E8654A; border-radius:50%; animation:draai .8s linear infinite; vertical-align:middle; }
+@keyframes draai { to { transform:rotate(360deg); } }
+</style>
+</head>
+<body>
+<header class="topbalk">
+  <span class="logo" onclick="location.hash='#/'">INGANGSCONTROLE <span>ONTVANGST VERS</span></span>
+  <nav id="nav"></nav>
+</header>
+<main class="inhoud" id="app"></main>
+<div id="lightbox" class="lightbox" onclick="this.classList.remove('open')"><img id="lightbox-img" src="" alt=""></div>
+
+<script>
+/* ==========================================================================
+   CONFIGURATIE
+   --------------------------------------------------------------------------
+   Standaard slaat de app alles op in de browser (localStorage), zodat je
+   direct kunt testen zonder iets in te stellen. Wil je Supabase gebruiken
+   voor centrale opslag? Vul dan de drie waarden hieronder in. Zie README.md.
+   ========================================================================== */
+const CONFIG = {
+  SUPABASE_URL: "",          // bv. "https://xxxx.supabase.co"
+  SUPABASE_ANON_KEY: "",     // de anon/public key uit je Supabase-project
+  EXTRACT_ENDPOINT: "",      // URL van de Supabase Edge Function voor AI-extractie
+};
+const GEBRUIKT_SUPABASE = !!(CONFIG.SUPABASE_URL && CONFIG.SUPABASE_ANON_KEY);
+</script>
+
+<!-- PDF.js voor het uitlezen van PDF's in de browser -->
+<script type="module">
+import * as pdfjsLib from "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/4.7.76/pdf.min.mjs";
+pdfjsLib.GlobalWorkerOptions.workerSrc = "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/4.7.76/pdf.worker.min.mjs";
+window.pdfjsLib = pdfjsLib;
+</script>
+<!-- SheetJS voor Excel-export -->
+<script src="https://cdn.sheetjs.com/xlsx-latest/package/dist/xlsx.full.min.js"></script>
+
+<script type="module">
+/* ==========================================================================
+   OPSLAGLAAG — localStorage of Supabase, zelfde interface
+   ========================================================================== */
+let store;
+
+class LokaleOpslag {
+  constructor(){ this.sleutel = "dgs_ingangscontrole"; }
+  _lees(){ try { return JSON.parse(localStorage.getItem(this.sleutel)) || {}; } catch { return {}; } }
+  _schrijf(d){ localStorage.setItem(this.sleutel, JSON.stringify(d)); }
+  async alles(){
+    const d = this._lees();
+    return {
+      artikelen: d.artikelen || [], specversies: d.specversies || [],
+      leveranciers: d.leveranciers || [], registraties: d.registraties || [],
+      volgnr: d.volgnr || 1,
+    };
+  }
+  async bewaar(state){ this._schrijf(state); }
+}
+
+class SupabaseOpslag {
+  constructor(client){ this.sb = client; }
+  async alles(){
+    const [a,s,l,r] = await Promise.all([
+      this.sb.from("artikel").select("*"),
+      this.sb.from("specversie").select("*"),
+      this.sb.from("leverancier").select("*").order("naam"),
+      this.sb.from("registratie").select("*"),
+    ]);
+    for (const res of [a,s,l,r]) if (res.error) throw new Error(res.error.message);
+    return {
+      artikelen: a.data, specversies: s.data.map(this._parse),
+      leveranciers: l.data.map(x=>x.naam), registraties: r.data, volgnr: 1,
+    };
+  }
+  _parse(s){
+    for (const v of ["snitomschrijving","documenteisen","extra_controlepunten","microbiologische_criteria","fotos"])
+      if (typeof s[v] === "string") { try { s[v] = JSON.parse(s[v]); } catch { s[v] = []; } }
+    return s;
+  }
+  // Supabase schrijft per record; deze helpers worden door de acties aangeroepen
+  async upsertArtikel(a){ const {error}=await this.sb.from("artikel").upsert(a); if(error) throw new Error(error.message); }
+  async insertSpec(s){ const {data,error}=await this.sb.from("specversie").insert(s).select().single(); if(error) throw new Error(error.message); return data; }
+  async updateSpec(id,s){ const {error}=await this.sb.from("specversie").update(s).eq("id",id); if(error) throw new Error(error.message); }
+  async insertLeverancier(naam){ const {error}=await this.sb.from("leverancier").insert({naam}); if(error && !String(error.message).includes("duplicate")) throw new Error(error.message); }
+  async deleteLeverancier(naam){ const {error}=await this.sb.from("leverancier").delete().eq("naam",naam); if(error) throw new Error(error.message); }
+  async insertRegistratie(r){ const {error}=await this.sb.from("registratie").insert(r); if(error) throw new Error(error.message); }
+}
+
+async function initOpslag(){
+  if (GEBRUIKT_SUPABASE){
+    const { createClient } = await import("https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm");
+    store = new SupabaseOpslag(createClient(CONFIG.SUPABASE_URL, CONFIG.SUPABASE_ANON_KEY));
+  } else {
+    store = new LokaleOpslag();
+  }
+}
+
+/* ==========================================================================
+   HULPFUNCTIES
+   ========================================================================== */
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s ?? "").replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const EINDOORDEEL = { goedgekeurd:"Goedgekeurd", goedgekeurd_met_opmerking:"Goedgekeurd met opmerking", afgekeurd:"Afgekeurd" };
+const DIERSOORT = { rund:"Rund", varken:"Varken", overig:"Overig" };
+const BLOK = { product:"Controlepunten product", verpakking:"Verpakking en pallet", documenten:"Documentcontrole" };
+
+function vergroot(src){ $("lightbox-img").src = src; $("lightbox").classList.add("open"); }
+window.vergroot = vergroot;
+
+function toon(html){ $("app").innerHTML = html; window.scrollTo(0,0); }
+function nav(html){ $("nav").innerHTML = html; }
+
+async function nieuwId(collectie){
+  // Voor localStorage: oplopende teller. Voor Supabase: DB genereert het id.
+  const s = await store.alles();
+  return s.volgnr;
+}
+
+/* Downschalen + comprimeren van foto's zodat localStorage niet volloopt */
+function comprimeerAfbeelding(canvas, maxZijde=900, kwaliteit=0.8){
+  let { width:w, height:h } = canvas;
+  if (Math.max(w,h) > maxZijde){
+    const f = maxZijde / Math.max(w,h);
+    const c2 = document.createElement("canvas");
+    c2.width = Math.round(w*f); c2.height = Math.round(h*f);
+    c2.getContext("2d").drawImage(canvas, 0, 0, c2.width, c2.height);
+    canvas = c2;
+  }
+  return canvas.toDataURL("image/jpeg", kwaliteit);
+}
+
+/* Foto's uit een PDF halen: eerst ingesloten afbeeldingen, anders paginabeelden */
+async function fotosUitPdf(arrayBuffer){
+  const pdf = await window.pdfjsLib.getDocument({ data: arrayBuffer }).promise;
+  const fotos = [];
+  for (let p=1; p<=pdf.numPages; p++){
+    const pagina = await pdf.getPage(p);
+    let gevonden = 0;
+    try {
+      const ops = await pagina.getOperatorList();
+      const OPS = window.pdfjsLib.OPS;
+      for (let i=0;i<ops.fnArray.length;i++){
+        if (ops.fnArray[i] === OPS.paintImageXObject){
+          const naam = ops.argsArray[i][0];
+          const img = await new Promise((res)=>{ try { pagina.objs.get(naam, res); } catch { res(null); } });
+          if (!img) continue;
+          const w = img.width, h = img.height;
+          if (!w || !h || Math.min(w,h) < 60 || w*h < 20000) continue;
+          const c = document.createElement("canvas"); c.width=w; c.height=h;
+          const ctx = c.getContext("2d");
+          if (img.bitmap){ ctx.drawImage(img.bitmap, 0, 0); }
+          else if (img.data){
+            const id = ctx.createImageData(w,h);
+            const src = img.data, dst = id.data;
+            if (src.length === w*h*4){ dst.set(src); }
+            else if (src.length === w*h*3){ for(let j=0,k=0;j<src.length;j+=3,k+=4){ dst[k]=src[j];dst[k+1]=src[j+1];dst[k+2]=src[j+2];dst[k+3]=255; } }
+            else if (src.length === w*h){ for(let j=0,k=0;j<src.length;j++,k+=4){ dst[k]=dst[k+1]=dst[k+2]=src[j];dst[k+3]=255; } }
+            else continue;
+            ctx.putImageData(id, 0, 0);
+          } else continue;
+          fotos.push({ type:"product", bestand: comprimeerAfbeelding(c) });
+          gevonden++;
+        }
+      }
+    } catch(e){ /* val terug op paginabeeld */ }
+    if (gevonden === 0){
+      const viewport = pagina.getViewport({ scale: 1.6 });
+      const c = document.createElement("canvas"); c.width=viewport.width; c.height=viewport.height;
+      await pagina.render({ canvasContext:c.getContext("2d"), viewport }).promise;
+      fotos.push({ type:"product", bestand: comprimeerAfbeelding(c, 1100, 0.75) });
+    }
+  }
+  return fotos;
+}
+
+/* Tekst uit een PDF halen (voor de AI en als hulp bij handmatig invullen) */
+async function tekstUitPdf(arrayBuffer){
+  const pdf = await window.pdfjsLib.getDocument({ data: arrayBuffer }).promise;
+  let tekst = "";
+  for (let p=1; p<=pdf.numPages; p++){
+    const inhoud = await (await pdf.getPage(p)).getTextContent();
+    tekst += inhoud.items.map(i=>i.str).join(" ") + "\n";
+  }
+  return tekst;
+}
+
+/* ==========================================================================
+   NAVIGATIE / ROUTER (hash-gebaseerd zodat het vanuit file:// werkt)
+   ========================================================================== */
+function parseRoute(){
+  const h = location.hash.slice(1) || "/";
+  const [pad, query] = h.split("?");
+  const params = new URLSearchParams(query || "");
+  return { delen: pad.split("/").filter(Boolean), params };
+}
+
+async function router(){
+  await ensureOpslag();
+  const { delen, params } = parseRoute();
+  const beheer = delen[0] === "beheer";
+  nav(beheer
+    ? `<span class="nav-link" onclick="location.hash='#/beheer'">Beheer</span>
+       <span class="nav-link" onclick="location.hash='#/beheer/registraties'">Registraties</span>
+       <span class="nav-link" onclick="location.hash='#/beheer/leveranciers'">Leveranciers</span>
+       <span class="nav-link" onclick="location.hash='#/'">Controleur</span>
+       <span class="opslagbadge">${GEBRUIKT_SUPABASE ? "Supabase" : "Lokale opslag"}</span>`
+    : `<span class="nav-link" onclick="location.hash='#/beheer'">Beheer</span>`);
+
+  try {
+    if (!beheer){
+      if (delen[0] === "zoek") return schermZoek(params.get("q")||"");
+      if (delen[0] === "artikel" && delen[2] === "registreren") return schermRegistreren(delen[1], params.get("fout")||"");
+      if (delen[0] === "artikel") return schermSpec(delen[1]);
+      return schermStart(params.get("melding")||"");
+    }
+    if (delen[1] === "spec") return schermSpecBewerken(delen[2], params.get("melding")||"");
+    if (delen[1] === "leveranciers") return schermLeveranciers();
+    if (delen[1] === "registraties") return schermRegistraties(params);
+    return schermDashboard(params.get("melding")||"", params.get("fout")||"");
+  } catch(e){
+    toon(`<div class="melding fout">Er ging iets mis: ${esc(e.message)}</div>`);
+  }
+}
+
+let _opslagKlaar = false;
+async function ensureOpslag(){ if (!_opslagKlaar){ await initOpslag(); _opslagKlaar = true; } }
+
+window.addEventListener("hashchange", router);
+window.addEventListener("load", router);
+
+/* ==========================================================================
+   CONTROLEUR-SCHERMEN
+   ========================================================================== */
+async function schermStart(melding){
+  toon(`
+    ${melding ? `<div class="melding fout">${esc(melding)}</div>` : ""}
+    <div class="zoekblok kaart">
+      <h1>Artikel opzoeken</h1>
+      <p>Typ het artikelnummer of zoek op artikelnaam.</p>
+      <form onsubmit="event.preventDefault(); location.hash='#/zoek?q='+encodeURIComponent(this.q.value.trim());">
+        <input type="text" name="q" placeholder="Bijv. 30135" autofocus autocomplete="off">
+        <br><button class="knop accent" type="submit">Zoeken</button>
+      </form>
+    </div>`);
+}
+
+async function schermZoek(q){
+  const s = await store.alles();
+  q = q.trim();
+  if (!q) return location.hash = "#/";
+  const exact = s.artikelen.find(a => a.artikelnummer === q && a.actieve_specversie_id);
+  if (exact) return location.hash = "#/artikel/" + q;
+  const ql = q.toLowerCase();
+  const res = s.artikelen.filter(a =>
+    a.artikelnummer.toLowerCase().includes(ql) || (a.interne_artikelnaam||"").toLowerCase().includes(ql));
+  toon(`
+    <h1>Zoekresultaten voor "${esc(q)}"</h1>
+    ${res.length ? `<table class="lijst">
+      <tr><th>Artikelnummer</th><th>Naam</th><th>Diersoort</th><th>Specificatie</th></tr>
+      ${res.map(a=>`<tr>
+        <td><strong>${esc(a.artikelnummer)}</strong></td>
+        <td>${esc(a.interne_artikelnaam)}</td>
+        <td>${DIERSOORT[a.diersoort]||a.diersoort}</td>
+        <td>${a.actieve_specversie_id
+          ? `<a class="knop klein" href="#/artikel/${esc(a.artikelnummer)}">Bekijken</a>`
+          : `<span class="badge neutraal">Geen actieve spec</span>`}</td>
+      </tr>`).join("")}
+    </table>` : `<div class="melding fout">Geen artikelen gevonden.</div>`}
+    <p><a class="knop stil" href="#/">Terug</a></p>`);
+}
+
+function actieveSpec(s, artikelnummer){
+  const a = s.artikelen.find(x=>x.artikelnummer===artikelnummer);
+  if (!a || !a.actieve_specversie_id) return [null,null];
+  return [a, s.specversies.find(sp=>sp.id===a.actieve_specversie_id)];
+}
+
+async function schermSpec(artikelnummer){
+  const s = await store.alles();
+  const [a, spec] = actieveSpec(s, artikelnummer);
+  if (!spec) return schermStart(`Geen actieve specificatie voor artikel ${artikelnummer}.`);
+  const fotos = spec.fotos || [];
+  const product = fotos.filter(f=>f.type==="product");
+  const pallet = fotos.filter(f=>f.type==="pallet");
+  const ref = fotos.filter(f=>f.type==="referentietabel");
+  const extra = { product:[], verpakking:[], documenten:[] };
+  (spec.extra_controlepunten||[]).forEach(p => (extra[p.blok]||extra.product).push(p.tekst));
+  const rij = (label,val) => val ? `<dt>${label}</dt><dd>${esc(val)}</dd>` : "";
+  const fotoBlok = (lijst,alt) => `<div class="fotoraster">${lijst.map(f=>
+    `<figure><img src="${f.bestand}" alt="${alt}" onclick="vergroot(this.src)"></figure>`).join("")}</div>`;
+
+  toon(`
+    <h1>${esc(a.artikelnummer)} — ${esc(a.interne_artikelnaam)}</h1>
+    <p><a class="knop accent" href="#/artikel/${esc(a.artikelnummer)}/registreren">Levering registreren</a>
+       <a class="knop stil" href="#/">Ander artikel</a></p>
+
+    <div class="kaart"><span class="sectielabel">1 · Productidentificatie</span>
+      <dl class="veldenlijst">
+        <dt>Artikelnummer</dt><dd>${esc(a.artikelnummer)}</dd>
+        ${a.interne_artikelnaam ? `<dt>Interne artikelnaam</dt><dd>${esc(a.interne_artikelnaam)}</dd>`:""}
+        <dt>Diersoort</dt><dd>${DIERSOORT[a.diersoort]||a.diersoort}</dd>
+        ${(spec.versienummer||spec.versiedatum) ? `<dt>Specversie</dt><dd>Versie ${esc(spec.versienummer||"?")}${spec.versiedatum?" · "+esc(spec.versiedatum):""}</dd>`:""}
+        ${rij("Herkomst",spec.herkomst)}${rij("Claim / keurmerk",spec.claim)}${rij("Ingrediëntendeclaratie",spec.ingredientendeclaratie)}
+      </dl></div>
+
+    ${(product.length||ref.length) ? `<div class="kaart"><span class="sectielabel">2 · Referentiefoto's</span>
+      ${product.length?fotoBlok(product,"Productfoto"):""}
+      ${ref.length?`<h2>Referentietabellen (marmering / kleur)</h2>${fotoBlok(ref,"Referentietabel")}`:""}
+    </div>`:""}
+
+    <div class="kaart"><span class="sectielabel">3 · Controlepunten product</span>
+      <dl class="veldenlijst">
+        ${rij("Gewicht / afmeting",spec.gewicht_afmeting_tolerantie)}${rij("Spekdikte / vettrim",spec.spekdikte_vettrim)}
+        ${rij("Kleur",spec.kleur)}${rij("Temperatuur bij ontvangst",spec.temperatuur_eis)}${rij("THT / dagen na slachting",spec.tht_dagen_na_slachting)}
+      </dl>
+      ${(spec.snitomschrijving||[]).length||extra.product.length ? `<h2>Snitomschrijving</h2><ul class="checklist">
+        ${(spec.snitomschrijving||[]).map(r=>`<li>${esc(r)}</li>`).join("")}
+        ${extra.product.map(p=>`<li class="extra-punt">${esc(p)}</li>`).join("")}
+      </ul>`:""}
+    </div>
+
+    ${(spec.verpakkingsvorm||spec.inhoud_per_eenheid||spec.palletopbouw||pallet.length||extra.verpakking.length) ? `
+    <div class="kaart"><span class="sectielabel">4 · Verpakking en pallet</span>
+      <dl class="veldenlijst">${rij("Verpakkingsvorm",spec.verpakkingsvorm)}${rij("Inhoud per eenheid",spec.inhoud_per_eenheid)}${rij("Palletopbouw",spec.palletopbouw)}</dl>
+      ${extra.verpakking.length?`<ul class="checklist">${extra.verpakking.map(p=>`<li class="extra-punt">${esc(p)}</li>`).join("")}</ul>`:""}
+      ${pallet.length?fotoBlok(pallet,"Palletfoto"):""}
+    </div>`:""}
+
+    ${(spec.documenteisen||[]).length||extra.documenten.length ? `
+    <div class="kaart"><span class="sectielabel">5 · Documentcontrole</span><ul class="checklist">
+      ${(spec.documenteisen||[]).map(r=>`<li>${esc(r)}</li>`).join("")}
+      ${extra.documenten.map(p=>`<li class="extra-punt">${esc(p)}</li>`).join("")}
+    </ul></div>`:""}
+
+    ${(spec.microbiologische_criteria||[]).length ? `
+    <div class="kaart"><span class="sectielabel">Microbiologische criteria</span>
+      <table class="lijst"><tr><th>Analyse</th><th>Richtwaarde</th><th>Uiterste waarde einde THT</th><th>Eenheid</th></tr>
+      ${spec.microbiologische_criteria.map(m=>`<tr><td>${esc(m.analyse)}</td><td>${esc(m.richtwaarde)}</td><td>${esc(m.uiterste_waarde)}</td><td>${esc(m.eenheid)}</td></tr>`).join("")}
+      </table></div>`:""}
+
+    <p><a class="knop accent" href="#/artikel/${esc(a.artikelnummer)}/registreren">Levering registreren</a></p>`);
+}
+
+async function schermRegistreren(artikelnummer, fout){
+  const s = await store.alles();
+  const [a, spec] = actieveSpec(s, artikelnummer);
+  if (!spec) return location.hash = "#/";
+  const nu = new Date(Date.now() - new Date().getTimezoneOffset()*60000).toISOString().slice(0,16);
+  toon(`
+    <h1>Levering registreren</h1>
+    <p><strong>${esc(a.artikelnummer)} — ${esc(a.interne_artikelnaam)}</strong>${spec.versienummer?` (specversie ${esc(spec.versienummer)})`:""}</p>
+    ${fout?`<div class="melding fout">${esc(fout)}</div>`:""}
+    <form id="regform" class="kaart">
+      <div class="formregel-2">
+        <div><label class="veld">Datum en tijd</label><input type="datetime-local" name="datum_tijd" value="${nu}" required></div>
+        <div><label class="veld">Leverancier</label><select name="leverancier">
+          <option value="">— Kies leverancier —</option>
+          ${s.leveranciers.map(l=>`<option>${esc(l)}</option>`).join("")}
+        </select></div>
+      </div>
+      <div class="formregel-2">
+        <div><label class="veld">Batchnummer of referentie pakbon</label><input type="text" name="batch_pakbon"></div>
+        <div><label class="veld">Temperatuur bij ontvangst (°C)</label><input type="number" step="0.1" name="temperatuur_gemeten"></div>
+      </div>
+      <label class="veld">THT of slachtdatum</label><input type="date" name="tht_slachtdatum">
+      <span class="sectielabel" style="margin-top:1.2rem">Beoordeling</span>
+      ${["product:Product","verpakking:Verpakking en pallet","documenten:Documenten"].map(x=>{
+        const [veld,label] = x.split(":");
+        return `<label class="veld">${label}</label><div class="radiogroep">
+          <label><input type="radio" name="oordeel_${veld}" value="akkoord" required> Akkoord</label>
+          <label><input type="radio" name="oordeel_${veld}" value="afwijking"> Afwijking</label></div>`;
+      }).join("")}
+      <div id="afwijking-blok" style="display:none">
+        <label class="veld">Korte omschrijving van de afwijking</label>
+        <textarea name="afwijking_omschrijving"></textarea>
+      </div>
+      <label class="veld">Eindoordeel</label>
+      <select name="eindoordeel" required><option value="">— Kies eindoordeel —</option>
+        ${Object.entries(EINDOORDEEL).map(([k,v])=>`<option value="${k}">${v}</option>`).join("")}</select>
+      <label class="veld">Naam of initialen controleur</label><input type="text" name="controleur" required>
+      <p style="margin-top:1.4rem">
+        <button class="knop accent" type="submit">Opslaan</button>
+        <a class="knop stil" href="#/artikel/${esc(a.artikelnummer)}">Annuleren</a>
+      </p>
+    </form>`);
+
+  const form = $("regform");
+  form.querySelectorAll(".radiogroep input").forEach(r => r.addEventListener("change", ()=>{
+    form.querySelectorAll(".radiogroep label").forEach(l=>{
+      const i = l.querySelector("input");
+      l.classList.toggle("sel-ok", i.value==="akkoord" && i.checked);
+      l.classList.toggle("sel-af", i.value==="afwijking" && i.checked);
+    });
+    const afw = form.querySelectorAll('input[value="afwijking"]:checked').length>0;
+    $("afwijking-blok").style.display = afw ? "block" : "none";
+    form.afwijking_omschrijving.required = afw;
+  }));
+  form.addEventListener("submit", (e)=>{ e.preventDefault(); slaRegistratieOp(a.artikelnummer, spec.id, form); });
+}
+
+async function slaRegistratieOp(artikelnummer, specversie_id, form){
+  const g = (n)=>form[n]?.value?.trim() || "";
+  const oordelen = [g("oordeel_product"), g("oordeel_verpakking"), g("oordeel_documenten")];
+  let fout = "";
+  if (!oordelen.every(o=>o==="akkoord"||o==="afwijking")) fout = "Kies bij elk controleblok Akkoord of Afwijking.";
+  else if (oordelen.includes("afwijking") && !g("afwijking_omschrijving")) fout = "Vul een korte omschrijving van de afwijking in.";
+  else if (!EINDOORDEEL[g("eindoordeel")]) fout = "Kies een eindoordeel.";
+  else if (!g("controleur")) fout = "Vul de naam of initialen van de controleur in.";
+  if (fout) return location.hash = `#/artikel/${artikelnummer}/registreren?fout=${encodeURIComponent(fout)}`;
+
+  const reg = {
+    datum_tijd: g("datum_tijd").replace("T"," "), artikelnummer, specversie_id,
+    leverancier: g("leverancier"), batch_pakbon: g("batch_pakbon"),
+    temperatuur_gemeten: g("temperatuur_gemeten") ? parseFloat(g("temperatuur_gemeten").replace(",",".")) : null,
+    tht_slachtdatum: g("tht_slachtdatum"),
+    oordeel_product: oordelen[0], oordeel_verpakking: oordelen[1], oordeel_documenten: oordelen[2],
+    afwijking_omschrijving: g("afwijking_omschrijving"), eindoordeel: g("eindoordeel"), controleur: g("controleur"),
+  };
+  if (GEBRUIKT_SUPABASE){ await store.insertRegistratie(reg); }
+  else {
+    const s = await store.alles();
+    reg.id = s.volgnr++; reg.aangemaakt_op = new Date().toISOString();
+    s.registraties.push(reg); await store.bewaar(s);
+  }
+  toon(`<div class="zoekblok kaart"><h1>Registratie opgeslagen</h1>
+    <p>De controle van artikel <strong>${esc(artikelnummer)}</strong> is vastgelegd.</p>
+    <p><a class="knop accent" href="#/">Naar startscherm</a>
+       <a class="knop stil" href="#/artikel/${esc(artikelnummer)}/registreren">Nog een levering</a></p></div>`);
+  setTimeout(()=>{ if(location.hash.includes("registreren")) location.hash="#/"; }, 6000);
+}
+
+/* ==========================================================================
+   BEHEER-SCHERMEN
+   ========================================================================== */
+async function schermDashboard(melding, fout){
+  const s = await store.alles();
+  const concepten = s.specversies.filter(x=>x.status==="concept");
+  toon(`
+    <h1>Beheer specificaties</h1>
+    ${melding?`<div class="melding">${esc(melding)}</div>`:""}
+    ${fout?`<div class="melding fout">${esc(fout)}</div>`:""}
+    <div class="kaart"><span class="sectielabel">Specificatie uploaden</span>
+      <p>Upload een specificatie-PDF. Het systeem haalt de foto's eruit${CONFIG.EXTRACT_ENDPOINT?" en leest de gegevens automatisch uit":""}.
+         Daarna controleer je alles in het bewerkscherm.</p>
+      <input type="file" id="pdfinput" accept="application/pdf">
+      <button class="knop accent" id="uploadknop" onclick="window._upload()">Uploaden en uitlezen</button>
+      <span id="uploadstatus"></span>
+    </div>
+    ${concepten.length?`<div class="kaart"><span class="sectielabel">Concepten (nog niet actief)</span>
+      <table class="lijst"><tr><th>Artikelnummer</th><th>Naam</th><th>Versie</th><th></th></tr>
+      ${concepten.map(c=>{ const a=s.artikelen.find(x=>x.artikelnummer===c.artikelnummer)||{};
+        return `<tr><td>${esc(c.artikelnummer)}</td><td>${esc(a.interne_artikelnaam)}</td><td>${esc(c.versienummer)}</td>
+        <td><a class="knop klein" href="#/beheer/spec/${c.id}">Controleren</a></td></tr>`;}).join("")}
+      </table></div>`:""}
+    <div class="kaart"><span class="sectielabel">Artikelen</span>
+      ${s.artikelen.length?`<table class="lijst"><tr><th>Artikelnummer</th><th>Naam</th><th>Diersoort</th><th>Actieve versie</th><th></th></tr>
+      ${s.artikelen.map(a=>{
+        const sp = s.specversies.find(x=>x.id===a.actieve_specversie_id);
+        return `<tr><td><strong>${esc(a.artikelnummer)}</strong></td><td>${esc(a.interne_artikelnaam)}</td>
+        <td>${DIERSOORT[a.diersoort]||a.diersoort}</td>
+        <td>${sp?`<span class="badge goed">Actief · v${esc(sp.versienummer)}</span>`:`<span class="badge neutraal">Geen actieve spec</span>`}</td>
+        <td>${sp?`<a class="knop klein" href="#/beheer/spec/${sp.id}">Bewerken</a>
+                 <a class="knop klein stil" href="#/artikel/${esc(a.artikelnummer)}">Bekijken</a>`:""}</td></tr>`;
+      }).join("")}</table>`:`<p>Nog geen artikelen. Upload een specificatie-PDF om te beginnen.</p>`}
+    </div>
+    <div class="kaart"><span class="sectielabel">Artikel handmatig aanmaken</span>
+      <p>Voor als er geen PDF is of de extractie niet lukt.</p>
+      <form id="handmatig" class="formregel-2">
+        <div><label class="veld">Artikelnummer</label><input type="text" name="artikelnummer" required></div>
+        <div><label class="veld">Interne artikelnaam</label><input type="text" name="interne_artikelnaam"></div>
+        <div><label class="veld">Diersoort</label><select name="diersoort">
+          <option value="rund">Rund</option><option value="varken">Varken</option><option value="overig" selected>Overig</option></select></div>
+        <div style="align-self:end"><button class="knop" type="submit">Aanmaken</button></div>
+      </form>
+    </div>`);
+  $("handmatig").addEventListener("submit", (e)=>{ e.preventDefault();
+    maakArtikelHandmatig(e.target.artikelnummer.value.trim(), e.target.interne_artikelnaam.value.trim(), e.target.diersoort.value); });
+}
+
+async function maakArtikelHandmatig(artikelnummer, naam, diersoort){
+  if (!artikelnummer) return location.hash = "#/beheer?fout=" + encodeURIComponent("Vul een artikelnummer in.");
+  const specId = await voegSpecToe(artikelnummer, naam, diersoort, {});
+  location.hash = "#/beheer/spec/" + specId;
+}
+
+/* Voegt een concept-specversie toe (en het artikel als het nog niet bestaat) */
+async function voegSpecToe(artikelnummer, naam, diersoort, data){
+  const spec = {
+    artikelnummer,
+    versienummer: data.versienummer||"", versiedatum: data.versiedatum||"", herkomst: data.herkomst||"",
+    claim: data.claim||"", ingredientendeclaratie: data.ingredientendeclaratie||"",
+    gewicht_afmeting_tolerantie: data.gewicht_afmeting_tolerantie||"", spekdikte_vettrim: data.spekdikte_vettrim||"",
+    kleur: data.kleur||"", temperatuur_eis: data.temperatuur_eis||"", tht_dagen_na_slachting: data.tht_dagen_na_slachting||"",
+    verpakkingsvorm: data.verpakkingsvorm||"", inhoud_per_eenheid: data.inhoud_per_eenheid||"", palletopbouw: data.palletopbouw||"",
+    snitomschrijving: data.snitomschrijving||[], documenteisen: data.documenteisen||[],
+    extra_controlepunten: [], microbiologische_criteria: data.microbiologische_criteria||[],
+    fotos: data.fotos||[], status: "concept",
+  };
+  if (GEBRUIKT_SUPABASE){
+    await store.upsertArtikel({ artikelnummer, interne_artikelnaam: naam||"", diersoort: diersoort||"overig" });
+    const opgeslagen = await store.insertSpec({ ...spec,
+      snitomschrijving: JSON.stringify(spec.snitomschrijving), documenteisen: JSON.stringify(spec.documenteisen),
+      extra_controlepunten: JSON.stringify([]), microbiologische_criteria: JSON.stringify(spec.microbiologische_criteria),
+      fotos: JSON.stringify(spec.fotos) });
+    return opgeslagen.id;
+  }
+  const s = await store.alles();
+  let art = s.artikelen.find(a=>a.artikelnummer===artikelnummer);
+  if (!art){ art = { artikelnummer, interne_artikelnaam: naam||"", diersoort: diersoort||"overig", actieve_specversie_id: null }; s.artikelen.push(art); }
+  else if (naam) art.interne_artikelnaam = naam;
+  if (diersoort) art.diersoort = diersoort;
+  spec.id = s.volgnr++; spec.aangemaakt_op = new Date().toISOString();
+  s.specversies.push(spec); await store.bewaar(s);
+  return spec.id;
+}
+
+window._upload = async function(){
+  const bestand = $("pdfinput").files[0];
+  if (!bestand) return alert("Kies eerst een PDF-bestand.");
+  $("uploadknop").disabled = true;
+  const status = $("uploadstatus");
+  status.innerHTML = ` <span class="spinner"></span> Foto's uitlezen…`;
+  try {
+    const buf = await bestand.arrayBuffer();
+    const fotos = await fotosUitPdf(buf.slice(0));
+    let data = {};
+    if (CONFIG.EXTRACT_ENDPOINT){
+      status.innerHTML = ` <span class="spinner"></span> Gegevens uitlezen via AI, even geduld…`;
+      const pdfB64 = await blobNaarBase64(bestand);
+      const resp = await fetch(CONFIG.EXTRACT_ENDPOINT, {
+        method:"POST", headers:{ "Content-Type":"application/json" },
+        body: JSON.stringify({ pdf_base64: pdfB64, images: fotos.map(f=>f.bestand) }),
+      });
+      if (!resp.ok) throw new Error("AI-extractie mislukt (" + resp.status + "). Je kunt de spec handmatig invullen.");
+      const ai = await resp.json();
+      data = normaliseerAi(ai, fotos);
+    } else {
+      // Zonder AI-endpoint: foto's + ruwe tekst als hulp bij handmatig invullen
+      data.fotos = fotos;
+      data._ruwetekst = await tekstUitPdf(buf.slice(0));
+    }
+    const artikelnummer = (data.artikelnummer || ("ONBEKEND_" + Date.now())).trim();
+    const specId = await voegSpecToe(artikelnummer, data.interne_artikelnaam||"", data.diersoort||"overig", data);
+    if (data._ruwetekst) sessionStorage.setItem("ruwetekst_"+specId, data._ruwetekst);
+    location.hash = "#/beheer/spec/" + specId;
+  } catch(e){
+    location.hash = "#/beheer?fout=" + encodeURIComponent(e.message);
+  }
+};
+
+function blobNaarBase64(blob){
+  return new Promise((res,rej)=>{ const r=new FileReader(); r.onload=()=>res(r.result.split(",")[1]); r.onerror=rej; r.readAsDataURL(blob); });
+}
+
+/* Koppelt de door de AI bepaalde fototypes aan de al-uitgelezen foto's */
+function normaliseerAi(ai, fotos){
+  const typePerNr = {};
+  (ai.fotos||[]).forEach(f=>{ typePerNr[f.afbeelding_nummer] = f.type; });
+  const gefilterd = [];
+  fotos.forEach((f,i)=>{ const t = typePerNr[i+1] || "product"; if (t!=="overig") gefilterd.push({ type:t, bestand:f.bestand }); });
+  return {
+    artikelnummer: ai.artikelnummer, interne_artikelnaam: ai.interne_artikelnaam, diersoort: ai.diersoort||"overig",
+    versienummer: ai.versienummer, versiedatum: ai.versiedatum, herkomst: ai.herkomst, claim: ai.claim,
+    ingredientendeclaratie: ai.ingredientendeclaratie, gewicht_afmeting_tolerantie: ai.gewicht_afmeting_tolerantie,
+    spekdikte_vettrim: ai.spekdikte_vettrim, kleur: ai.kleur, temperatuur_eis: ai.temperatuur_eis,
+    tht_dagen_na_slachting: ai.tht_dagen_na_slachting, verpakkingsvorm: ai.verpakkingsvorm,
+    inhoud_per_eenheid: ai.inhoud_per_eenheid, palletopbouw: ai.palletopbouw,
+    snitomschrijving: ai.snitomschrijving||[], documenteisen: ai.documenteisen||[],
+    microbiologische_criteria: ai.microbiologische_criteria||[], fotos: gefilterd,
+  };
+}
+
+async function schermSpecBewerken(specId, melding){
+  const s = await store.alles();
+  specId = GEBRUIKT_SUPABASE ? specId : parseInt(specId);
+  const spec = s.specversies.find(x=>String(x.id)===String(specId));
+  if (!spec) return location.hash = "#/beheer?fout=" + encodeURIComponent("Specificatie niet gevonden.");
+  const art = s.artikelen.find(a=>a.artikelnummer===spec.artikelnummer) || {};
+  const ruw = sessionStorage.getItem("ruwetekst_"+specId);
+  const statusBadge = spec.status==="actief" ? `<span class="badge goed">Actief</span>`
+    : spec.status==="concept" ? `<span class="badge matig">Concept — nog niet zichtbaar voor de controleur</span>`
+    : `<span class="badge neutraal">Gearchiveerd</span>`;
+
+  toon(`
+    <h1>Specificatie bewerken — ${esc(spec.artikelnummer)}</h1>
+    <p>Status: ${statusBadge}</p>
+    ${melding?`<div class="melding">${esc(melding)}</div>`:""}
+    ${ruw?`<div class="kaart"><span class="sectielabel">Ruwe tekst uit PDF (hulp bij invullen)</span>
+      <textarea readonly style="min-height:120px; font-size:.85rem; background:#faf6ee">${esc(ruw)}</textarea></div>`:""}
+    <form id="specform">
+      <div class="kaart"><span class="sectielabel">Artikel</span>
+        <div class="formregel-2">
+          <div><label class="veld">Artikelnummer</label><input type="text" value="${esc(spec.artikelnummer)}" disabled></div>
+          <div><label class="veld">Interne artikelnaam</label><input type="text" name="interne_artikelnaam" value="${esc(art.interne_artikelnaam||"")}"></div>
+          <div><label class="veld">Diersoort</label><select name="diersoort">
+            ${Object.entries(DIERSOORT).map(([k,v])=>`<option value="${k}" ${art.diersoort===k?"selected":""}>${v}</option>`).join("")}</select></div>
+        </div></div>
+      <div class="kaart"><span class="sectielabel">Identificatie</span><div class="formregel-2">
+        ${velden([["versienummer","Versienummer"],["versiedatum","Versiedatum"],["herkomst","Herkomst"],["claim","Claim / keurmerk"]], spec)}
+        </div><label class="veld">Ingrediëntendeclaratie</label><input type="text" name="ingredientendeclaratie" value="${esc(spec.ingredientendeclaratie||"")}"></div>
+      <div class="kaart"><span class="sectielabel">Controlepunten product</span><div class="formregel-2">
+        ${velden([["gewicht_afmeting_tolerantie","Gewicht / afmeting met tolerantie"],["spekdikte_vettrim","Spekdikte / vettrim"],
+                  ["kleur","Kleur"],["temperatuur_eis","Temperatuureis bij ontvangst"],["tht_dagen_na_slachting","THT / max. dagen na slachting"]], spec)}
+        </div><label class="veld">Snitomschrijving (één punt per regel)</label>
+        <textarea name="snitomschrijving" rows="8">${esc((spec.snitomschrijving||[]).join("\n"))}</textarea></div>
+      <div class="kaart"><span class="sectielabel">Verpakking en pallet</span><div class="formregel-2">
+        ${velden([["verpakkingsvorm","Verpakkingsvorm"],["inhoud_per_eenheid","Inhoud per eenheid"]], spec)}
+        </div><label class="veld">Palletopbouw</label><input type="text" name="palletopbouw" value="${esc(spec.palletopbouw||"")}"></div>
+      <div class="kaart"><span class="sectielabel">Documentcontrole</span>
+        <label class="veld">Documenteisen (één eis per regel)</label>
+        <textarea name="documenteisen" rows="6">${esc((spec.documenteisen||[]).join("\n"))}</textarea></div>
+      <div class="kaart"><span class="sectielabel">Microbiologische criteria</span>
+        <p>Eén criterium per regel, velden gescheiden met <code>|</code>: analyse | richtwaarde | uiterste waarde | eenheid</p>
+        <textarea name="microbiologische_criteria" rows="6">${esc((spec.microbiologische_criteria||[]).map(m=>`${m.analyse} | ${m.richtwaarde||""} | ${m.uiterste_waarde||""} | ${m.eenheid||""}`).join("\n"))}</textarea></div>
+      <div class="kaart"><span class="sectielabel">Extra controlepunten</span>
+        <p>Eigen controlepunten die niet in de PDF staan.</p>
+        <div id="extra-punten">${(spec.extra_controlepunten||[]).map(p=>extraRij(p.blok,p.tekst)).join("")}</div>
+        <button type="button" class="knop klein stil" onclick="window._extraPunt()">+ Controlepunt toevoegen</button></div>
+      <div class="kaart"><span class="sectielabel">Foto's</span>
+        ${(spec.fotos||[]).length?`<div class="fotobeheer">${(spec.fotos||[]).map((f,i)=>`
+          <div class="fotokaart" data-i="${i}">
+            <img src="${f.bestand}" onclick="vergroot(this.src)">
+            <select class="foto-type">
+              <option value="product" ${f.type==="product"?"selected":""}>Productfoto</option>
+              <option value="pallet" ${f.type==="pallet"?"selected":""}>Palletfoto</option>
+              <option value="referentietabel" ${f.type==="referentietabel"?"selected":""}>Referentietabel</option>
+            </select>
+            <label class="verwijder"><input type="checkbox" class="foto-verwijder"> Verwijderen</label>
+          </div>`).join("")}</div>`:`<p>Geen foto's bij deze specversie.</p>`}</div>
+      <div class="kaart">
+        <button class="knop" type="button" onclick="window._bewaarSpec('${specId}',false)">Opslaan</button>
+        ${spec.status!=="actief"?`<button class="knop accent" type="button" onclick="window._bewaarSpec('${specId}',true)">Opslaan en activeren</button>`:""}
+        <a class="knop stil" href="#/beheer">Terug naar beheer</a>
+      </div>
+    </form>`);
+}
+
+function velden(paren, spec){
+  return paren.map(([n,l])=>`<div><label class="veld">${l}</label><input type="text" name="${n}" value="${esc(spec[n]||"")}"></div>`).join("");
+}
+function extraRij(blok, tekst){
+  return `<div class="formregel-2" style="margin-bottom:.5rem">
+    <select class="extra-blok">${Object.entries(BLOK).map(([k,v])=>`<option value="${k}" ${blok===k?"selected":""}>${v}</option>`).join("")}</select>
+    <input type="text" class="extra-tekst" value="${esc(tekst||"")}" placeholder="Omschrijving controlepunt"></div>`;
+}
+window._extraPunt = ()=>{ const d=document.createElement("div"); d.innerHTML=extraRij("product",""); $("extra-punten").appendChild(d.firstElementChild); };
+
+window._bewaarSpec = async function(specId, activeren){
+  const f = $("specform");
+  const lijst = (naam)=>f[naam].value.split("\n").map(r=>r.trim()).filter(Boolean);
+  const micro = f.microbiologische_criteria.value.split("\n").filter(r=>r.trim()).map(r=>{
+    const d = r.split("|").map(x=>x.trim()); while(d.length<4) d.push("");
+    return { analyse:d[0], richtwaarde:d[1], uiterste_waarde:d[2], eenheid:d[3] };
+  });
+  const extra = [];
+  f.querySelectorAll("#extra-punten > div").forEach(div=>{
+    const tekst = div.querySelector(".extra-tekst").value.trim();
+    if (tekst) extra.push({ blok: div.querySelector(".extra-blok").value, tekst });
+  });
+  const fotos = [];
+  f.querySelectorAll(".fotokaart").forEach(k=>{
+    if (k.querySelector(".foto-verwijder").checked) return;
+    fotos.push({ type: k.querySelector(".foto-type").value, _i: parseInt(k.dataset.i) });
+  });
+
+  const s = await store.alles();
+  const spec = s.specversies.find(x=>String(x.id)===String(GEBRUIKT_SUPABASE?specId:parseInt(specId)));
+  const behoudenFotos = fotos.map(nf => ({ type: nf.type, bestand: (spec.fotos||[])[nf._i].bestand }));
+  const nieuweData = {
+    interne_artikelnaam: f.interne_artikelnaam.value.trim(), diersoort: f.diersoort.value,
+    versienummer: f.versienummer.value.trim(), versiedatum: f.versiedatum.value.trim(),
+    herkomst: f.herkomst.value.trim(), claim: f.claim.value.trim(), ingredientendeclaratie: f.ingredientendeclaratie.value.trim(),
+    gewicht_afmeting_tolerantie: f.gewicht_afmeting_tolerantie.value.trim(), spekdikte_vettrim: f.spekdikte_vettrim.value.trim(),
+    kleur: f.kleur.value.trim(), temperatuur_eis: f.temperatuur_eis.value.trim(), tht_dagen_na_slachting: f.tht_dagen_na_slachting.value.trim(),
+    verpakkingsvorm: f.verpakkingsvorm.value.trim(), inhoud_per_eenheid: f.inhoud_per_eenheid.value.trim(), palletopbouw: f.palletopbouw.value.trim(),
+    snitomschrijving: lijst("snitomschrijving"), documenteisen: lijst("documenteisen"),
+    micro, extra, fotos: behoudenFotos,
+  };
+
+  if (GEBRUIKT_SUPABASE){
+    await store.upsertArtikel({ artikelnummer: spec.artikelnummer, interne_artikelnaam: nieuweData.interne_artikelnaam, diersoort: nieuweData.diersoort });
+    await store.updateSpec(spec.id, {
+      versienummer:nieuweData.versienummer, versiedatum:nieuweData.versiedatum, herkomst:nieuweData.herkomst,
+      claim:nieuweData.claim, ingredientendeclaratie:nieuweData.ingredientendeclaratie,
+      gewicht_afmeting_tolerantie:nieuweData.gewicht_afmeting_tolerantie, spekdikte_vettrim:nieuweData.spekdikte_vettrim,
+      kleur:nieuweData.kleur, temperatuur_eis:nieuweData.temperatuur_eis, tht_dagen_na_slachting:nieuweData.tht_dagen_na_slachting,
+      verpakkingsvorm:nieuweData.verpakkingsvorm, inhoud_per_eenheid:nieuweData.inhoud_per_eenheid, palletopbouw:nieuweData.palletopbouw,
+      snitomschrijving:JSON.stringify(nieuweData.snitomschrijving), documenteisen:JSON.stringify(nieuweData.documenteisen),
+      microbiologische_criteria:JSON.stringify(micro), extra_controlepunten:JSON.stringify(extra), fotos:JSON.stringify(behoudenFotos),
+    });
+    if (activeren) await activeerSpecSupabase(spec);
+  } else {
+    const art = s.artikelen.find(a=>a.artikelnummer===spec.artikelnummer);
+    art.interne_artikelnaam = nieuweData.interne_artikelnaam; art.diersoort = nieuweData.diersoort;
+    Object.assign(spec, {
+      versienummer:nieuweData.versienummer, versiedatum:nieuweData.versiedatum, herkomst:nieuweData.herkomst,
+      claim:nieuweData.claim, ingredientendeclaratie:nieuweData.ingredientendeclaratie,
+      gewicht_afmeting_tolerantie:nieuweData.gewicht_afmeting_tolerantie, spekdikte_vettrim:nieuweData.spekdikte_vettrim,
+      kleur:nieuweData.kleur, temperatuur_eis:nieuweData.temperatuur_eis, tht_dagen_na_slachting:nieuweData.tht_dagen_na_slachting,
+      verpakkingsvorm:nieuweData.verpakkingsvorm, inhoud_per_eenheid:nieuweData.inhoud_per_eenheid, palletopbouw:nieuweData.palletopbouw,
+      snitomschrijving:nieuweData.snitomschrijving, documenteisen:nieuweData.documenteisen,
+      microbiologische_criteria:micro, extra_controlepunten:extra, fotos:behoudenFotos,
+    });
+    if (activeren){
+      s.specversies.filter(x=>x.artikelnummer===spec.artikelnummer && x.status==="actief" && x.id!==spec.id).forEach(x=>x.status="gearchiveerd");
+      spec.status = "actief"; art.actieve_specversie_id = spec.id;
+    }
+    await store.bewaar(s);
+  }
+  location.hash = `#/beheer/spec/${specId}?melding=` + encodeURIComponent(activeren ? "Specificatie is nu actief." : "Opgeslagen.");
+};
+
+async function activeerSpecSupabase(spec){
+  const s = await store.alles();
+  for (const oud of s.specversies.filter(x=>x.artikelnummer===spec.artikelnummer && x.status==="actief" && x.id!==spec.id))
+    await store.updateSpec(oud.id, { status:"gearchiveerd" });
+  await store.updateSpec(spec.id, { status:"actief" });
+  await store.upsertArtikel({ artikelnummer: spec.artikelnummer, actieve_specversie_id: spec.id });
+}
+
+async function schermLeveranciers(){
+  const s = await store.alles();
+  toon(`
+    <h1>Leveranciers</h1>
+    <div class="kaart"><form id="levform" style="display:flex; gap:.7rem">
+      <input type="text" name="naam" placeholder="Naam leverancier" required>
+      <button class="knop" type="submit">Toevoegen</button></form></div>
+    <div class="kaart">${s.leveranciers.length?`<table class="lijst"><tr><th>Naam</th><th></th></tr>
+      ${s.leveranciers.map(l=>`<tr><td>${esc(l)}</td>
+        <td><button class="knop klein stil" onclick="window._verwijderLev('${esc(l).replace(/'/g,"\\'")}')">Verwijderen</button></td></tr>`).join("")}
+      </table>`:`<p>Nog geen leveranciers. De controleur kiest ze bij het registreren.</p>`}</div>`);
+  $("levform").addEventListener("submit", async (e)=>{ e.preventDefault();
+    const naam = e.target.naam.value.trim(); if(!naam) return;
+    if (GEBRUIKT_SUPABASE){ await store.insertLeverancier(naam); }
+    else { const st=await store.alles(); if(!st.leveranciers.includes(naam)){ st.leveranciers.push(naam); st.leveranciers.sort(); await store.bewaar(st);} }
+    router();
+  });
+}
+window._verwijderLev = async function(naam){
+  if (!confirm(`Leverancier ${naam} verwijderen?`)) return;
+  if (GEBRUIKT_SUPABASE){ await store.deleteLeverancier(naam); }
+  else { const s=await store.alles(); s.leveranciers=s.leveranciers.filter(l=>l!==naam); await store.bewaar(s); }
+  router();
+};
+
+async function schermRegistraties(params){
+  const s = await store.alles();
+  const f = { van:params.get("van")||"", tot:params.get("tot")||"", artikelnummer:params.get("artikelnummer")||"",
+              leverancier:params.get("leverancier")||"", eindoordeel:params.get("eindoordeel")||"" };
+  let rijen = s.registraties.slice().sort((a,b)=>(b.datum_tijd||"").localeCompare(a.datum_tijd||""));
+  const datum = (r)=>(r.datum_tijd||"").slice(0,10);
+  if (f.van) rijen = rijen.filter(r=>datum(r)>=f.van);
+  if (f.tot) rijen = rijen.filter(r=>datum(r)<=f.tot);
+  if (f.artikelnummer) rijen = rijen.filter(r=>r.artikelnummer===f.artikelnummer);
+  if (f.leverancier) rijen = rijen.filter(r=>r.leverancier===f.leverancier);
+  if (f.eindoordeel) rijen = rijen.filter(r=>r.eindoordeel===f.eindoordeel);
+
+  const afwijkingen = rijen.filter(r=>["afwijking"].some(x=>[r.oordeel_product,r.oordeel_verpakking,r.oordeel_documenten].includes(x))).length;
+  const perLev = {};
+  rijen.forEach(r=>{ const n=r.leverancier||"(onbekend)"; const st=perLev[n]||(perLev[n]={totaal:0,afgekeurd:0}); st.totaal++; if(r.eindoordeel==="afgekeurd") st.afgekeurd++; });
+  Object.values(perLev).forEach(st=>st.pct = st.totaal ? Math.round(1000*st.afgekeurd/st.totaal)/10 : 0);
+  window._exportData = rijen.map(r=>{ const a=s.artikelen.find(x=>x.artikelnummer===r.artikelnummer)||{}; const sp=s.specversies.find(x=>x.id===r.specversie_id)||{};
+    return { ...r, interne_artikelnaam:a.interne_artikelnaam||"", versienummer:sp.versienummer||"" }; });
+
+  const opt = (arr,val)=>arr.map(x=>`<option value="${esc(x)}" ${val===x?"selected":""}>${esc(x)}</option>`).join("");
+  toon(`
+    <h1>Registraties</h1>
+    <form id="filter" class="kaart"><div class="filterbalk">
+      <div><label>Van</label><input type="date" name="van" value="${f.van}"></div>
+      <div><label>Tot en met</label><input type="date" name="tot" value="${f.tot}"></div>
+      <div><label>Artikelnummer</label><select name="artikelnummer"><option value="">Alle</option>${opt(s.artikelen.map(a=>a.artikelnummer),f.artikelnummer)}</select></div>
+      <div><label>Leverancier</label><select name="leverancier"><option value="">Alle</option>${opt(s.leveranciers,f.leverancier)}</select></div>
+      <div><label>Eindoordeel</label><select name="eindoordeel"><option value="">Alle</option>
+        ${Object.entries(EINDOORDEEL).map(([k,v])=>`<option value="${k}" ${f.eindoordeel===k?"selected":""}>${v}</option>`).join("")}</select></div>
+      <div><button class="knop klein" type="submit">Filteren</button>
+           <button class="knop klein accent" type="button" onclick="window._exportXlsx()">Exporteren (Excel)</button></div>
+    </div></form>
+    <div class="tellers">
+      <div class="teller"><div class="waarde">${rijen.length}</div><div class="label">Registraties</div></div>
+      <div class="teller"><div class="waarde">${afwijkingen}</div><div class="label">Met afwijking</div></div>
+    </div>
+    ${Object.keys(perLev).length?`<div class="kaart"><span class="sectielabel">Afkeur per leverancier</span>
+      <table class="lijst"><tr><th>Leverancier</th><th>Registraties</th><th>Afgekeurd</th><th>% afkeur</th></tr>
+      ${Object.entries(perLev).sort().map(([n,st])=>`<tr><td>${esc(n)}</td><td>${st.totaal}</td><td>${st.afgekeurd}</td><td>${st.pct}%</td></tr>`).join("")}
+      </table></div>`:""}
+    <div class="kaart">${rijen.length?`<table class="lijst">
+      <tr><th>Datum/tijd</th><th>Artikel</th><th>Leverancier</th><th>Batch/pakbon</th><th>Temp</th><th>P/V/D</th><th>Eindoordeel</th><th>Controleur</th></tr>
+      ${rijen.map(r=>`<tr>
+        <td>${esc(r.datum_tijd)}</td>
+        <td>${esc(r.artikelnummer)}</td>
+        <td>${esc(r.leverancier)}</td><td>${esc(r.batch_pakbon)}</td>
+        <td>${r.temperatuur_gemeten!=null?esc(r.temperatuur_gemeten)+"°C":""}</td>
+        <td>${[r.oordeel_product,r.oordeel_verpakking,r.oordeel_documenten].map(o=>
+          o==="akkoord"?`<span class="badge goed">✓</span>`:o==="afwijking"?`<span class="badge fout">✗</span>`:`<span class="badge neutraal">–</span>`).join(" ")}
+          ${r.afwijking_omschrijving?`<br><small>${esc(r.afwijking_omschrijving)}</small>`:""}</td>
+        <td>${r.eindoordeel==="goedgekeurd"?`<span class="badge goed">Goedgekeurd</span>`
+             :r.eindoordeel==="goedgekeurd_met_opmerking"?`<span class="badge matig">Goedgekeurd met opmerking</span>`
+             :`<span class="badge fout">Afgekeurd</span>`}</td>
+        <td>${esc(r.controleur)}</td></tr>`).join("")}
+      </table>`:`<p>Geen registraties gevonden voor deze filters.</p>`}</div>`);
+  $("filter").addEventListener("submit", (e)=>{ e.preventDefault();
+    const p = new URLSearchParams();
+    ["van","tot","artikelnummer","leverancier","eindoordeel"].forEach(n=>{ if(e.target[n].value) p.set(n,e.target[n].value); });
+    location.hash = "#/beheer/registraties?" + p.toString();
+  });
+}
+
+window._exportXlsx = function(){
+  const labels = { akkoord:"Akkoord", afwijking:"Afwijking", ...EINDOORDEEL };
+  const kop = ["Datum en tijd","Artikelnummer","Artikelnaam","Specversie","Leverancier","Batch / pakbon","Temperatuur (°C)",
+    "THT / slachtdatum","Oordeel product","Oordeel verpakking","Oordeel documenten","Omschrijving afwijking","Eindoordeel","Controleur"];
+  const rijen = (window._exportData||[]).map(r=>[
+    r.datum_tijd, r.artikelnummer, r.interne_artikelnaam, r.versienummer, r.leverancier, r.batch_pakbon, r.temperatuur_gemeten,
+    r.tht_slachtdatum, labels[r.oordeel_product]||r.oordeel_product, labels[r.oordeel_verpakking]||r.oordeel_verpakking,
+    labels[r.oordeel_documenten]||r.oordeel_documenten, r.afwijking_omschrijving, labels[r.eindoordeel]||r.eindoordeel, r.controleur ]);
+  const ws = XLSX.utils.aoa_to_sheet([kop, ...rijen]);
+  const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, "Registraties");
+  const naam = "registraties_" + new Date().toISOString().slice(0,16).replace(/[-:T]/g,"") + ".xlsx";
+  XLSX.writeFile(wb, naam);
+};
+
+/* Demo-data laden voor een snelle eerste test (alleen lokale opslag, alleen als leeg) */
+window._laadDemo = async function(){
+  if (GEBRUIKT_SUPABASE) return alert("Demo-data laden werkt alleen met lokale opslag.");
+  const s = await store.alles();
+  if (s.artikelen.length && !confirm("Er staat al data. Toch demo-data toevoegen?")) return;
+  const id = await voegSpecToe("30135","Blk 2* Carpacciomix PAD","rund",{
+    versienummer:"1", versiedatum:"3-2-2023", herkomst:"NL- BE- FR- DE", claim:"Beter Leven 2* rundvlees",
+    ingredientendeclaratie:"100% rundvlees", kleur:"Friseigen kleur rood / donkerrood, geen verkleuring en geen marmering",
+    temperatuur_eis:"< 5 °C bij ontvangst", tht_dagen_na_slachting:"Niet ouder dan 14 dagen na slachting",
+    verpakkingsvorm:"In schone krat, vacuüm ca. 10 kg per zak", inhoud_per_eenheid:"Maximaal gewicht per krat 22 kg",
+    palletopbouw:"E2 kratten, max 8 hoog, 32 kratten op H1 pallet; pallet gesloten aanleveren",
+    snitomschrijving:["Vast deel, dikke- dunne plaat, staartstuk, liestuk","Geheel rondom gevliesd, ontdaan van vet, zenen, pezen","Zonder bloedstippen of uitstortingen","Typische geur van fris vlees, geen bederfgeuren"],
+    documenteisen:["Slachtdatum / productiedatum / THT datum aangeven","EG vermelding per krat of pallet","BLK vermeldingen op label, pakbon en factuur"],
+  });
+  const st = await store.alles();
+  const spec = st.specversies.find(x=>x.id===id); spec.status="actief";
+  st.artikelen.find(a=>a.artikelnummer==="30135").actieve_specversie_id = id;
+  if (!st.leveranciers.includes("Vion")) st.leveranciers.push("Vion");
+  await store.bewaar(st);
+  location.hash = "#/beheer?melding=" + encodeURIComponent("Demo-artikel 30135 toegevoegd. Zoek op '30135' als controleur.");
+};
+
+router();
+</script>
+</body>
+</html>
