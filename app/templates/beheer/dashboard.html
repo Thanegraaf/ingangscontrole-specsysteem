@@ -1,0 +1,109 @@
+{% extends "base.html" %}
+{% block titel %}Beheer{% endblock %}
+{% block nav %}
+<a href="/beheer/registraties" class="nav-link">Registraties</a>
+<a href="/beheer/leveranciers" class="nav-link">Leveranciers</a>
+<a href="/" class="nav-link">Controleur</a>
+{% endblock %}
+{% block inhoud %}
+<h1>Beheer specificaties</h1>
+{% if melding %}<div class="melding">{{ melding }}</div>{% endif %}
+{% if fout %}<div class="melding fout">{{ fout }}</div>{% endif %}
+
+<div class="kaart">
+  <span class="sectielabel">Specificatie uploaden</span>
+  <p>Upload een specificatie-PDF. Het systeem leest de gegevens en foto's automatisch uit.
+     Daarna controleer je de gegevens in het bewerkscherm.</p>
+  <form action="/beheer/upload" method="post" enctype="multipart/form-data" onsubmit="uploadBezig()">
+    <input type="file" name="pdf" accept="application/pdf" required>
+    <button class="knop accent" type="submit" id="uploadknop">Uploaden en uitlezen</button>
+    <span id="uploadstatus" style="display:none; font-weight:700; color:#375623">
+      Bezig met uitlezen via AI, dit kan een minuut duren…
+    </span>
+  </form>
+</div>
+
+{% if concepten %}
+<div class="kaart">
+  <span class="sectielabel">Concepten (nog niet actief)</span>
+  <table class="lijst">
+    <tr><th>Artikelnummer</th><th>Naam</th><th>Versie</th><th>Aangemaakt</th><th></th></tr>
+    {% for c in concepten %}
+    <tr>
+      <td>{{ c.artikelnummer }}</td>
+      <td>{{ c.interne_artikelnaam }}</td>
+      <td>{{ c.versienummer }}</td>
+      <td>{{ c.aangemaakt_op }}</td>
+      <td><a class="knop klein" href="/beheer/spec/{{ c.id }}">Controleren</a></td>
+    </tr>
+    {% endfor %}
+  </table>
+</div>
+{% endif %}
+
+<div class="kaart">
+  <span class="sectielabel">Artikelen</span>
+  {% if artikelen %}
+  <table class="lijst">
+    <tr><th>Artikelnummer</th><th>Naam</th><th>Diersoort</th><th>Actieve versie</th><th></th></tr>
+    {% for a in artikelen %}
+    <tr>
+      <td><strong>{{ a.artikelnummer }}</strong></td>
+      <td>{{ a.interne_artikelnaam }}</td>
+      <td>{{ diersoort_labels.get(a.diersoort, a.diersoort) }}</td>
+      <td>
+        {% if a.actieve_specversie_id %}
+          <span class="badge goed">Actief · v{{ a.actieve_versie }}</span>
+        {% else %}
+          <span class="badge neutraal">Geen actieve spec</span>
+        {% endif %}
+      </td>
+      <td>
+        {% if a.actieve_specversie_id %}
+          <a class="knop klein" href="/beheer/spec/{{ a.actieve_specversie_id }}">Bewerken</a>
+          <a class="knop klein stil" href="/artikel/{{ a.artikelnummer }}">Bekijken</a>
+        {% endif %}
+      </td>
+    </tr>
+    {% endfor %}
+  </table>
+  {% else %}
+  <p>Nog geen artikelen. Upload een specificatie-PDF om te beginnen.</p>
+  {% endif %}
+</div>
+
+<div class="kaart">
+  <span class="sectielabel">Artikel handmatig aanmaken</span>
+  <p>Voor als de PDF-extractie niet lukt of er geen PDF is.</p>
+  <form action="/beheer/artikel/nieuw" method="post" class="formregel-2">
+    <div>
+      <label class="veld">Artikelnummer</label>
+      <input type="text" name="artikelnummer" required>
+    </div>
+    <div>
+      <label class="veld">Interne artikelnaam</label>
+      <input type="text" name="interne_artikelnaam">
+    </div>
+    <div>
+      <label class="veld">Diersoort</label>
+      <select name="diersoort">
+        <option value="rund">Rund</option>
+        <option value="varken">Varken</option>
+        <option value="overig" selected>Overig</option>
+      </select>
+    </div>
+    <div style="align-self:end">
+      <button class="knop" type="submit">Aanmaken</button>
+    </div>
+  </form>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  function uploadBezig() {
+    document.getElementById('uploadknop').disabled = true;
+    document.getElementById('uploadstatus').style.display = 'inline';
+  }
+</script>
+{% endblock %}

@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+{% block titel %}Zoekresultaten{% endblock %}
+{% block inhoud %}
+<h1>Zoekresultaten voor "{{ q }}"</h1>
+{% if resultaten %}
+<table class="lijst">
+  <tr><th>Artikelnummer</th><th>Naam</th><th>Diersoort</th><th>Specificatie</th></tr>
+  {% for r in resultaten %}
+  <tr>
+    <td><strong>{{ r.artikelnummer }}</strong></td>
+    <td>{{ r.interne_artikelnaam }}</td>
+    <td>{{ diersoort_labels.get(r.diersoort, r.diersoort) }}</td>
+    <td>
+      {% if r.actieve_specversie_id %}
+        <a class="knop klein" href="/artikel/{{ r.artikelnummer }}">Bekijken</a>
+      {% else %}
+        <span class="badge neutraal">Geen actieve spec</span>
+      {% endif %}
+    </td>
+  </tr>
+  {% endfor %}
+</table>
+{% else %}
+<div class="melding fout">Geen artikelen gevonden. Controleer het nummer of de naam.</div>
+{% endif %}
+<p><a class="knop stil" href="/">Terug</a></p>
+{% endblock %}

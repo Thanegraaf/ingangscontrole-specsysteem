@@ -1,0 +1,35 @@
+{% extends "base.html" %}
+{% block titel %}Leveranciers{% endblock %}
+{% block nav %}
+<a href="/beheer" class="nav-link">Beheer</a>
+<a href="/beheer/registraties" class="nav-link">Registraties</a>
+{% endblock %}
+{% block inhoud %}
+<h1>Leveranciers</h1>
+<div class="kaart">
+  <form method="post" action="/beheer/leveranciers" style="display:flex; gap:0.7rem">
+    <input type="text" name="naam" placeholder="Naam leverancier" required>
+    <button class="knop" type="submit">Toevoegen</button>
+  </form>
+</div>
+<div class="kaart">
+  {% if leveranciers %}
+  <table class="lijst">
+    <tr><th>Naam</th><th></th></tr>
+    {% for l in leveranciers %}
+    <tr>
+      <td>{{ l.naam }}</td>
+      <td>
+        <form method="post" action="/beheer/leveranciers/{{ l.id }}/verwijderen" style="display:inline"
+              onsubmit="return confirm('Leverancier {{ l.naam }} verwijderen?')">
+          <button class="knop klein stil" type="submit">Verwijderen</button>
+        </form>
+      </td>
+    </tr>
+    {% endfor %}
+  </table>
+  {% else %}
+  <p>Nog geen leveranciers. Voeg de leveranciers toe die vlees leveren; de controleur kiest ze bij het registreren.</p>
+  {% endif %}
+</div>
+{% endblock %}

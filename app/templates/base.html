@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="nl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block titel %}Ingangscontrole{% endblock %} — DGS</title>
+  <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+  <header class="topbalk">
+    <a class="logo" href="/">INGANGSCONTROLE <span>ONTVANGST VERS</span></a>
+    <nav>
+      {% block nav %}<a href="/beheer" class="nav-link">Beheer</a>{% endblock %}
+    </nav>
+  </header>
+  <main class="inhoud">
+    {% block inhoud %}{% endblock %}
+  </main>
+  <div id="lightbox" class="lightbox" onclick="this.classList.remove('open')">
+    <img id="lightbox-img" src="" alt="">
+  </div>
+  <script>
+    function vergroot(src) {
+      document.getElementById('lightbox-img').src = src;
+      document.getElementById('lightbox').classList.add('open');
+    }
+  </script>
+  {% block scripts %}{% endblock %}
+</body>
+</html>

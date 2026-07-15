@@ -1,0 +1,119 @@
+{% extends "base.html" %}
+{% block titel %}{{ artikel.artikelnummer }} — {{ artikel.interne_artikelnaam }}{% endblock %}
+{% block inhoud %}
+<h1>{{ artikel.artikelnummer }} — {{ artikel.interne_artikelnaam }}</h1>
+<p>
+  <a class="knop accent" href="/artikel/{{ artikel.artikelnummer }}/registreren">Levering registreren</a>
+  <a class="knop stil" href="/">Ander artikel</a>
+</p>
+
+{# Blok 1: Productidentificatie #}
+<div class="kaart">
+  <span class="sectielabel">1 · Productidentificatie</span>
+  <dl class="veldenlijst">
+    <dt>Artikelnummer</dt><dd>{{ artikel.artikelnummer }}</dd>
+    {% if artikel.interne_artikelnaam %}<dt>Interne artikelnaam</dt><dd>{{ artikel.interne_artikelnaam }}</dd>{% endif %}
+    <dt>Diersoort</dt><dd>{{ diersoort_labels.get(artikel.diersoort, artikel.diersoort) }}</dd>
+    {% if spec.versienummer or spec.versiedatum %}
+      <dt>Specversie</dt><dd>Versie {{ spec.versienummer or "?" }}{% if spec.versiedatum %} · {{ spec.versiedatum }}{% endif %}</dd>
+    {% endif %}
+    {% if spec.herkomst %}<dt>Herkomst</dt><dd>{{ spec.herkomst }}</dd>{% endif %}
+    {% if spec.claim %}<dt>Claim / keurmerk</dt><dd>{{ spec.claim }}</dd>{% endif %}
+    {% if spec.ingredientendeclaratie %}<dt>Ingrediëntendeclaratie</dt><dd>{{ spec.ingredientendeclaratie }}</dd>{% endif %}
+  </dl>
+</div>
+
+{# Blok 2: Referentiefoto's #}
+{% if productfotos or referentietabellen %}
+<div class="kaart">
+  <span class="sectielabel">2 · Referentiefoto's</span>
+  {% if productfotos %}
+  <div class="fotoraster">
+    {% for f in productfotos %}
+      <figure><img src="/media/{{ f.bestand }}" alt="Productfoto" onclick="vergroot(this.src)"></figure>
+    {% endfor %}
+  </div>
+  {% endif %}
+  {% if referentietabellen %}
+  <h2>Referentietabellen (marmering / kleur)</h2>
+  <div class="fotoraster">
+    {% for f in referentietabellen %}
+      <figure><img src="/media/{{ f.bestand }}" alt="Referentietabel" onclick="vergroot(this.src)"></figure>
+    {% endfor %}
+  </div>
+  {% endif %}
+</div>
+{% endif %}
+
+{# Blok 3: Controlepunten product #}
+<div class="kaart">
+  <span class="sectielabel">3 · Controlepunten product</span>
+  <dl class="veldenlijst">
+    {% if spec.gewicht_afmeting_tolerantie %}<dt>Gewicht / afmeting</dt><dd>{{ spec.gewicht_afmeting_tolerantie }}</dd>{% endif %}
+    {% if spec.spekdikte_vettrim %}<dt>Spekdikte / vettrim</dt><dd>{{ spec.spekdikte_vettrim }}</dd>{% endif %}
+    {% if spec.kleur %}<dt>Kleur</dt><dd>{{ spec.kleur }}</dd>{% endif %}
+    {% if spec.temperatuur_eis %}<dt>Temperatuur bij ontvangst</dt><dd>{{ spec.temperatuur_eis }}</dd>{% endif %}
+    {% if spec.tht_dagen_na_slachting %}<dt>THT / dagen na slachting</dt><dd>{{ spec.tht_dagen_na_slachting }}</dd>{% endif %}
+  </dl>
+  {% if spec.snitomschrijving %}
+  <h2>Snitomschrijving</h2>
+  <ul class="checklist">
+    {% for regel in spec.snitomschrijving %}<li>{{ regel }}</li>{% endfor %}
+    {% for punt in extra.product %}<li class="extra-punt">{{ punt }}</li>{% endfor %}
+  </ul>
+  {% elif extra.product %}
+  <ul class="checklist">
+    {% for punt in extra.product %}<li class="extra-punt">{{ punt }}</li>{% endfor %}
+  </ul>
+  {% endif %}
+</div>
+
+{# Blok 4: Verpakking en pallet #}
+{% if spec.verpakkingsvorm or spec.inhoud_per_eenheid or spec.palletopbouw or palletfotos or extra.verpakking %}
+<div class="kaart">
+  <span class="sectielabel">4 · Verpakking en pallet</span>
+  <dl class="veldenlijst">
+    {% if spec.verpakkingsvorm %}<dt>Verpakkingsvorm</dt><dd>{{ spec.verpakkingsvorm }}</dd>{% endif %}
+    {% if spec.inhoud_per_eenheid %}<dt>Inhoud per eenheid</dt><dd>{{ spec.inhoud_per_eenheid }}</dd>{% endif %}
+    {% if spec.palletopbouw %}<dt>Palletopbouw</dt><dd>{{ spec.palletopbouw }}</dd>{% endif %}
+  </dl>
+  {% if extra.verpakking %}
+  <ul class="checklist">
+    {% for punt in extra.verpakking %}<li class="extra-punt">{{ punt }}</li>{% endfor %}
+  </ul>
+  {% endif %}
+  {% if palletfotos %}
+  <div class="fotoraster">
+    {% for f in palletfotos %}
+      <figure><img src="/media/{{ f.bestand }}" alt="Palletfoto" onclick="vergroot(this.src)"><figcaption>Pallet</figcaption></figure>
+    {% endfor %}
+  </div>
+  {% endif %}
+</div>
+{% endif %}
+
+{# Blok 5: Documentcontrole #}
+{% if spec.documenteisen or extra.documenten %}
+<div class="kaart">
+  <span class="sectielabel">5 · Documentcontrole</span>
+  <ul class="checklist">
+    {% for regel in spec.documenteisen %}<li>{{ regel }}</li>{% endfor %}
+    {% for punt in extra.documenten %}<li class="extra-punt">{{ punt }}</li>{% endfor %}
+  </ul>
+</div>
+{% endif %}
+
+{% if spec.microbiologische_criteria %}
+<div class="kaart">
+  <span class="sectielabel">Microbiologische criteria</span>
+  <table class="lijst">
+    <tr><th>Analyse</th><th>Richtwaarde</th><th>Uiterste waarde einde THT</th><th>Eenheid</th></tr>
+    {% for m in spec.microbiologische_criteria %}
+    <tr><td>{{ m.analyse }}</td><td>{{ m.richtwaarde }}</td><td>{{ m.uiterste_waarde }}</td><td>{{ m.eenheid }}</td></tr>
+    {% endfor %}
+  </table>
+</div>
+{% endif %}
+
+<p><a class="knop accent" href="/artikel/{{ artikel.artikelnummer }}/registreren">Levering registreren</a></p>
+{% endblock %}

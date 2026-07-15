@@ -1,0 +1,93 @@
+{% extends "base.html" %}
+{% block titel %}Levering registreren — {{ artikel.artikelnummer }}{% endblock %}
+{% block inhoud %}
+<h1>Levering registreren</h1>
+<p><strong>{{ artikel.artikelnummer }} — {{ artikel.interne_artikelnaam }}</strong>
+   {% if spec.versienummer %}(specversie {{ spec.versienummer }}){% endif %}</p>
+
+{% if fout %}<div class="melding fout">{{ fout }}</div>{% endif %}
+
+<form method="post" action="/artikel/{{ artikel.artikelnummer }}/registreren" class="kaart">
+  <div class="formregel-2">
+    <div>
+      <label class="veld" for="datum_tijd">Datum en tijd</label>
+      <input type="datetime-local" id="datum_tijd" name="datum_tijd" value="{{ nu }}" required>
+    </div>
+    <div>
+      <label class="veld" for="leverancier">Leverancier</label>
+      <select id="leverancier" name="leverancier">
+        <option value="">— Kies leverancier —</option>
+        {% for l in leveranciers %}<option value="{{ l }}">{{ l }}</option>{% endfor %}
+      </select>
+    </div>
+  </div>
+
+  <div class="formregel-2">
+    <div>
+      <label class="veld" for="batch_pakbon">Batchnummer of referentie pakbon</label>
+      <input type="text" id="batch_pakbon" name="batch_pakbon">
+    </div>
+    <div>
+      <label class="veld" for="temperatuur_gemeten">Temperatuur bij ontvangst (°C)</label>
+      <input type="number" step="0.1" id="temperatuur_gemeten" name="temperatuur_gemeten">
+    </div>
+  </div>
+
+  <label class="veld" for="tht_slachtdatum">THT of slachtdatum</label>
+  <input type="date" id="tht_slachtdatum" name="tht_slachtdatum">
+
+  <span class="sectielabel" style="margin-top:1.2rem">Beoordeling</span>
+
+  <label class="veld">Product</label>
+  <div class="radiogroep">
+    <label><input type="radio" name="oordeel_product" value="akkoord" required> Akkoord</label>
+    <label><input type="radio" name="oordeel_product" value="afwijking"> Afwijking</label>
+  </div>
+
+  <label class="veld">Verpakking en pallet</label>
+  <div class="radiogroep">
+    <label><input type="radio" name="oordeel_verpakking" value="akkoord" required> Akkoord</label>
+    <label><input type="radio" name="oordeel_verpakking" value="afwijking"> Afwijking</label>
+  </div>
+
+  <label class="veld">Documenten</label>
+  <div class="radiogroep">
+    <label><input type="radio" name="oordeel_documenten" value="akkoord" required> Akkoord</label>
+    <label><input type="radio" name="oordeel_documenten" value="afwijking"> Afwijking</label>
+  </div>
+
+  <div id="afwijking-blok" style="display:none">
+    <label class="veld" for="afwijking_omschrijving">Korte omschrijving van de afwijking</label>
+    <textarea id="afwijking_omschrijving" name="afwijking_omschrijving"></textarea>
+  </div>
+
+  <label class="veld" for="eindoordeel">Eindoordeel</label>
+  <select id="eindoordeel" name="eindoordeel" required>
+    <option value="">— Kies eindoordeel —</option>
+    <option value="goedgekeurd">Goedgekeurd</option>
+    <option value="goedgekeurd_met_opmerking">Goedgekeurd met opmerking</option>
+    <option value="afgekeurd">Afgekeurd</option>
+  </select>
+
+  <label class="veld" for="controleur">Naam of initialen controleur</label>
+  <input type="text" id="controleur" name="controleur" required>
+
+  <p style="margin-top:1.4rem">
+    <button class="knop accent" type="submit">Opslaan</button>
+    <a class="knop stil" href="/artikel/{{ artikel.artikelnummer }}">Annuleren</a>
+  </p>
+</form>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  // Toon het omschrijvingsveld zodra ergens Afwijking is gekozen
+  function toonAfwijking() {
+    const afwijking = document.querySelectorAll('input[value="afwijking"]:checked').length > 0;
+    const blok = document.getElementById('afwijking-blok');
+    blok.style.display = afwijking ? 'block' : 'none';
+    document.getElementById('afwijking_omschrijving').required = afwijking;
+  }
+  document.querySelectorAll('.radiogroep input').forEach(r => r.addEventListener('change', toonAfwijking));
+</script>
+{% endblock %}
