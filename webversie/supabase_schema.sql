@@ -1,6 +1,10 @@
 -- Supabase-schema voor het specificatiesysteem ingangscontrole.
 -- Plak dit in Supabase → SQL Editor → New query → Run.
 --
+-- Dit script is VEILIG OM MEERDERE KEREN TE DRAAIEN: bestaande tabellen blijven
+-- staan en policies worden eerst verwijderd en opnieuw aangemaakt. Krijg je
+-- eerder "policy ... already exists", dan draai je dit script gewoon opnieuw.
+--
 -- LET OP: de policies hieronder geven de anonieme (browser) sleutel volledige
 -- lees- en schrijfrechten. Dat past bij één interne computer zonder inlog, net
 -- als de eerste versie. Wil je afscherming, vervang de policies door Supabase
@@ -66,6 +70,11 @@ alter table artikel      enable row level security;
 alter table specversie   enable row level security;
 alter table leverancier  enable row level security;
 alter table registratie  enable row level security;
+
+drop policy if exists "anon volledig artikel"     on artikel;
+drop policy if exists "anon volledig specversie"  on specversie;
+drop policy if exists "anon volledig leverancier" on leverancier;
+drop policy if exists "anon volledig registratie" on registratie;
 
 create policy "anon volledig artikel"     on artikel      for all using (true) with check (true);
 create policy "anon volledig specversie"  on specversie   for all using (true) with check (true);

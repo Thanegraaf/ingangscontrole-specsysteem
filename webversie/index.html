@@ -102,6 +102,9 @@ const CONFIG = {
   EXTRACT_ENDPOINT: "",      // URL van de Supabase Edge Function voor AI-extractie
 };
 const GEBRUIKT_SUPABASE = !!(CONFIG.SUPABASE_URL && CONFIG.SUPABASE_ANON_KEY);
+// AI-extractie: externe endpoint indien ingevuld, anders de ingebouwde Claude-assistent.
+function heeftClaude(){ return !!(window.claude && typeof window.claude.complete === "function"); }
+function aiBeschikbaar(){ return !!CONFIG.EXTRACT_ENDPOINT || heeftClaude(); }
 </script>
 
 <!-- PDF.js voor het uitlezen van PDF's in de browser -->
@@ -230,7 +233,12 @@ async function fotosUitPdf(arrayBuffer){
       for (let i=0;i<ops.fnArray.length;i++){
         if (ops.fnArray[i] === OPS.paintImageXObject){
           const naam = ops.argsArray[i][0];
-          const img = await new Promise((res)=>{ try { pagina.objs.get(naam, res); } catch { res(null); } });
+          const img = await new Promise((res)=>{
+            let klaar = false;
+            const t = setTimeout(()=>{ if(!klaar){ klaar=true; res(null); } }, 2500);
+            try { pagina.objs.get(naam, (v)=>{ if(!klaar){ klaar=true; clearTimeout(t); res(v); } }); }
+            catch { clearTimeout(t); if(!klaar){ klaar=true; res(null); } }
+          });
           if (!img) continue;
           const w = img.width, h = img.height;
           if (!w || !h || Math.min(w,h) < 60 || w*h < 20000) continue;
@@ -577,7 +585,7 @@ async function schermDashboard(melding, fout){
     ${melding?`<div class="melding">${esc(melding)}</div>`:""}
     ${fout?`<div class="melding fout">${esc(fout)}</div>`:""}
     <div class="kaart"><span class="sectielabel">Specificatie uploaden</span>
-      <p>Upload een specificatie-PDF. Het systeem haalt de foto's eruit${CONFIG.EXTRACT_ENDPOINT?" en leest de gegevens automatisch uit":""}.
+      <p>Upload een specificatie-PDF. Het systeem haalt de foto's eruit${aiBeschikbaar()?" en leest de gegevens automatisch uit met AI":""}.
          Daarna controleer je alles in het bewerkscherm.</p>
       <input type="file" id="pdfinput" accept="application/pdf">
       <button class="knop accent" id="uploadknop" onclick="window._upload()">Uploaden en uitlezen</button>
@@ -676,19 +684,80 @@ window._upload = async function(){
       if (!resp.ok) throw new Error("AI-extractie mislukt (" + resp.status + "). Je kunt de spec handmatig invullen.");
       const ai = await resp.json();
       data = normaliseerAi(ai, fotos);
+      data._ruwetekst = await tekstUitPdf(buf.slice(0));
+    } else if (heeftClaude()){
+      status.innerHTML = ` <span class="spinner"></span> Gegevens uitlezen met AI, even geduld…`;
+      const ruw = await tekstUitPdf(buf.slice(0));
+      data._ruwetekst = ruw;
+      try {
+        const ai = await extraheerMetClaude(ruw);
+        data = { ...normaliseerAi(ai, fotos), _ruwetekst: ruw };
+      } catch(err){
+        data.fotos = fotos;
+        data._aifout = err.message || String(err);
+      }
     } else {
-      // Zonder AI-endpoint: foto's + ruwe tekst als hulp bij handmatig invullen
+      // Geen AI beschikbaar: foto's + ruwe tekst als hulp bij handmatig invullen
       data.fotos = fotos;
       data._ruwetekst = await tekstUitPdf(buf.slice(0));
     }
     const artikelnummer = (data.artikelnummer || ("ONBEKEND_" + Date.now())).trim();
     const specId = await voegSpecToe(artikelnummer, data.interne_artikelnaam||"", data.diersoort||"overig", data);
     if (data._ruwetekst) sessionStorage.setItem("ruwetekst_"+specId, data._ruwetekst);
-    location.hash = "#/beheer/spec/" + specId;
+    const melding = data._aifout
+      ? "Automatisch uitlezen lukte niet (" + data._aifout + "). Vul de velden handmatig aan met de ruwe tekst."
+      : "";
+    location.hash = "#/beheer/spec/" + specId + (melding ? "?melding=" + encodeURIComponent(melding) : "");
   } catch(e){
     location.hash = "#/beheer?fout=" + encodeURIComponent(e.message);
   }
 };
+
+/* Laat de ingebouwde Claude-assistent de specificatievelden uit de PDF-tekst halen */
+async function extraheerMetClaude(pdfTekst){
+  const tekst = (pdfTekst || "").slice(0, 24000);
+  if (!tekst.trim()) throw new Error("geen tekst in de PDF gevonden");
+  const systeem = "Je bent een assistent die Nederlandse productspecificaties voor vlees uitleest "
+    + "voor de ingangscontrole. Je krijgt de ruwe tekst van een specificatie-PDF. "
+    + "Haal de gevraagde velden er zo nauwkeurig mogelijk uit. Gebruik exact de tekst uit de "
+    + "specificatie; verzin niets. Laat een veld leeg (\"\" of []) als het niet in de tekst staat. "
+    + "Antwoord UITSLUITEND met geldige JSON, zonder uitleg en zonder code-fences.";
+  const schema = `{
+  "artikelnummer": string,
+  "interne_artikelnaam": string,
+  "diersoort": "rund" | "varken" | "overig",
+  "versienummer": string,
+  "versiedatum": string,
+  "herkomst": string,
+  "claim": string,
+  "ingredientendeclaratie": string,
+  "gewicht_afmeting_tolerantie": string,
+  "spekdikte_vettrim": string,
+  "kleur": string,
+  "temperatuur_eis": string,
+  "tht_dagen_na_slachting": string,
+  "verpakkingsvorm": string,
+  "inhoud_per_eenheid": string,
+  "palletopbouw": string,
+  "snitomschrijving": string[],
+  "documenteisen": string[],
+  "microbiologische_criteria": [ { "analyse": string, "richtwaarde": string, "uiterste_waarde": string, "eenheid": string } ]
+}`;
+  const prompt = "Lees de onderstaande specificatietekst uit en geef het resultaat als JSON volgens dit schema:\n\n"
+    + schema + "\n\nSPECIFICATIETEKST:\n\"\"\"\n" + tekst + "\n\"\"\"";
+  const antwoord = await window.claude.complete({
+    model: "claude-sonnet-4-5",
+    max_tokens: 4000,
+    system: systeem,
+    messages: [{ role: "user", content: prompt }],
+  });
+  let ruw = String(antwoord || "").trim();
+  const fence = ruw.match(/```(?:json)?\s*([\s\S]*?)```/i);
+  if (fence) ruw = fence[1].trim();
+  const start = ruw.indexOf("{"), eind = ruw.lastIndexOf("}");
+  if (start === -1 || eind === -1) throw new Error("de AI gaf geen bruikbaar antwoord");
+  return JSON.parse(ruw.slice(start, eind + 1));
+}
 
 function blobNaarBase64(blob){
   return new Promise((res,rej)=>{ const r=new FileReader(); r.onload=()=>res(r.result.split(",")[1]); r.onerror=rej; r.readAsDataURL(blob); });

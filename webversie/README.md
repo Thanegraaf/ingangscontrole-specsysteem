@@ -23,9 +23,21 @@ staat er een voorbeeldartikel 30135 in dat je als controleur kunt opzoeken.
 - Overzicht met filters, tellers en **Excel-export**.
 
 ### Wat nog niet werkt in deze modus
-- **Automatisch uitlezen via AI** (dat vereist de Supabase Edge Function, zie hieronder).
 - **Delen tussen computers**: localStorage staat alleen in die ene browser op
   die ene computer. Voor centrale opslag → Supabase.
+
+### AI: automatisch uitlezen van PDF's
+De app kan de gegevens uit een PDF automatisch invullen. Er zijn twee manieren,
+en de app kiest zelf:
+1. **Ingebouwde Claude-assistent** — werkt automatisch wanneer de pagina binnen
+   claude.ai draait (Artifacts/Claude Design). Dan hoef je niets in te stellen.
+2. **Supabase Edge Function** — nodig wanneer je het bestand lokaal opent
+   (dubbelklikken) of ergens anders host. Zie stap 2 hieronder.
+
+Is geen van beide beschikbaar, dan werkt de upload nog steeds: de foto's worden
+eruit gehaald en de ruwe PDF-tekst verschijnt in het bewerkscherm als hulp bij
+handmatig invullen. De badge op het uploadscherm vermeldt "met AI" alleen als AI
+daadwerkelijk beschikbaar is.
 
 ## Uitbreiden met Supabase (centrale opslag + AI-extractie)
 
