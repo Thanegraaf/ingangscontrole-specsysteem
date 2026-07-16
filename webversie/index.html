@@ -32,6 +32,7 @@ h1 { font-size:1.5rem; } h2 { font-size:1.1rem; }
 .knop.accent { background:#E8654A; } .knop.accent:hover { background:#d05238; }
 .knop.klein { font-size:.85rem; padding:.4rem 1rem; }
 .knop.stil { background:#5d7346; } .knop.stil:hover { background:#495c38; }
+.knop.gevaar { background:#a33a24; } .knop.gevaar:hover { background:#822d1b; }
 .knop:disabled { opacity:.55; cursor:default; filter:grayscale(.4); }
 .melding { background:#dfeccf; border-left:5px solid #375623; padding:.7rem 1rem; border-radius:8px; margin-bottom:1rem; }
 .melding.fout { background:#fbdad2; border-left-color:#E8654A; }
@@ -160,6 +161,16 @@ class SupabaseOpslag {
   async insertLeverancier(naam){ const {error}=await this.sb.from("leverancier").insert({naam}); if(error && !String(error.message).includes("duplicate")) throw new Error(error.message); }
   async deleteLeverancier(naam){ const {error}=await this.sb.from("leverancier").delete().eq("naam",naam); if(error) throw new Error(error.message); }
   async insertRegistratie(r){ const {error}=await this.sb.from("registratie").insert(r); if(error) throw new Error(error.message); }
+  async verwijderSpec(id, artikelnummer){
+    const {data}=await this.sb.from("artikel").select("actieve_specversie_id").eq("artikelnummer",artikelnummer).single();
+    if(data && data.actieve_specversie_id===id) await this.sb.from("artikel").update({actieve_specversie_id:null}).eq("artikelnummer",artikelnummer);
+    const {error}=await this.sb.from("specversie").delete().eq("id",id); if(error) throw new Error(error.message);
+  }
+  async verwijderArtikel(artikelnummer){
+    await this.sb.from("artikel").update({actieve_specversie_id:null}).eq("artikelnummer",artikelnummer);
+    let r=await this.sb.from("specversie").delete().eq("artikelnummer",artikelnummer); if(r.error) throw new Error(r.error.message);
+    r=await this.sb.from("artikel").delete().eq("artikelnummer",artikelnummer); if(r.error) throw new Error(r.error.message);
+  }
 }
 
 async function initOpslag(){
@@ -176,6 +187,7 @@ async function initOpslag(){
    ========================================================================== */
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? "").replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const jsstr = (s) => String(s ?? "").replace(/\\/g, "\\\\").replace(/'/g, "\\'");  // veilig in een onclick=""
 const EINDOORDEEL = { goedgekeurd:"Goedgekeurd", goedgekeurd_met_opmerking:"Goedgekeurd met opmerking", afgekeurd:"Afgekeurd" };
 const DIERSOORT = { rund:"Rund", varken:"Varken", overig:"Overig" };
 const BLOK = { product:"Controlepunten product", verpakking:"Verpakking en pallet", documenten:"Documentcontrole" };
@@ -330,7 +342,7 @@ async function schermStart(melding){
 }
 
 function renderArtikelrijen(lijst){
-  if (!lijst.length) return `<p style="padding:1rem 1.2rem">Nog geen actieve specificaties. Voeg ze toe via het beheerscherm.</p>`;
+  if (!lijst.length) return `<p style="padding:1rem 1.2rem">Nog geen actieve specificaties. Voeg ze toe via het beheerscherm${GEBRUIKT_SUPABASE?"":`, of <a href="#" onclick="event.preventDefault(); window._laadDemo();">laad voorbeelddata</a> om te testen`}.</p>`;
   return lijst.map(a => `<div class="artikelrij"
       data-zoek="${esc((a.artikelnummer + " " + (a.interne_artikelnaam||"")).toLowerCase())}"
       onclick="location.hash='#/artikel/${esc(a.artikelnummer)}'">
@@ -571,11 +583,15 @@ async function schermDashboard(melding, fout){
       <button class="knop accent" id="uploadknop" onclick="window._upload()">Uploaden en uitlezen</button>
       <span id="uploadstatus"></span>
     </div>
+    ${GEBRUIKT_SUPABASE?"":`<div class="kaart"><span class="sectielabel">Snel proberen</span>
+      <p>Nog niets ingevuld? Laad een voorbeeldartikel om de app te testen zonder een PDF of Supabase.</p>
+      <button class="knop stil" type="button" onclick="window._laadDemo()">Voorbeelddata laden</button></div>`}
     ${concepten.length?`<div class="kaart"><span class="sectielabel">Concepten (nog niet actief)</span>
       <table class="lijst"><tr><th>Artikelnummer</th><th>Naam</th><th>Versie</th><th></th></tr>
       ${concepten.map(c=>{ const a=s.artikelen.find(x=>x.artikelnummer===c.artikelnummer)||{};
         return `<tr><td>${esc(c.artikelnummer)}</td><td>${esc(a.interne_artikelnaam)}</td><td>${esc(c.versienummer)}</td>
-        <td><a class="knop klein" href="#/beheer/spec/${c.id}">Controleren</a></td></tr>`;}).join("")}
+        <td><a class="knop klein" href="#/beheer/spec/${c.id}">Controleren</a>
+            <button class="knop klein gevaar" onclick="window._verwijderSpec('${c.id}')">Verwijderen</button></td></tr>`;}).join("")}
       </table></div>`:""}
     <div class="kaart"><span class="sectielabel">Artikelen</span>
       ${s.artikelen.length?`<table class="lijst"><tr><th>Artikelnummer</th><th>Naam</th><th>Diersoort</th><th>Actieve versie</th><th></th></tr>
@@ -585,7 +601,8 @@ async function schermDashboard(melding, fout){
         <td>${DIERSOORT[a.diersoort]||a.diersoort}</td>
         <td>${sp?`<span class="badge goed">Actief · v${esc(sp.versienummer)}</span>`:`<span class="badge neutraal">Geen actieve spec</span>`}</td>
         <td>${sp?`<a class="knop klein" href="#/beheer/spec/${sp.id}">Bewerken</a>
-                 <a class="knop klein stil" href="#/artikel/${esc(a.artikelnummer)}">Bekijken</a>`:""}</td></tr>`;
+                 <a class="knop klein stil" href="#/artikel/${esc(a.artikelnummer)}">Bekijken</a>`:""}
+            <button class="knop klein gevaar" onclick="window._verwijderArtikel('${jsstr(a.artikelnummer)}')">Verwijderen</button></td></tr>`;
       }).join("")}</table>`:`<p>Nog geen artikelen. Upload een specificatie-PDF om te beginnen.</p>`}
     </div>
     <div class="kaart"><span class="sectielabel">Artikel handmatig aanmaken</span>
@@ -756,6 +773,7 @@ async function schermSpecBewerken(specId, melding){
         <button class="knop" type="button" onclick="window._bewaarSpec('${specId}',false)">Opslaan</button>
         ${spec.status!=="actief"?`<button class="knop accent" type="button" onclick="window._bewaarSpec('${specId}',true)">Opslaan en activeren</button>`:""}
         <a class="knop stil" href="#/beheer">Terug naar beheer</a>
+        <button class="knop gevaar" type="button" style="float:right" onclick="window._verwijderSpec('${specId}')">Specificatie verwijderen</button>
       </div>
     </form>`);
 }
@@ -868,6 +886,43 @@ window._verwijderLev = async function(naam){
   router();
 };
 
+/* Een heel artikel + al zijn specificatieversies verwijderen. Eerdere
+   registraties blijven in het overzicht staan (historie). */
+window._verwijderArtikel = async function(artikelnummer){
+  if (!confirm(`Artikel ${artikelnummer} en al zijn specificatieversies verwijderen?\n\nEerdere registraties blijven in het overzicht staan.`)) return;
+  try {
+    if (GEBRUIKT_SUPABASE){ await store.verwijderArtikel(artikelnummer); }
+    else {
+      const s = await store.alles();
+      s.specversies = s.specversies.filter(x => x.artikelnummer !== artikelnummer);
+      s.artikelen = s.artikelen.filter(a => a.artikelnummer !== artikelnummer);
+      await store.bewaar(s);
+    }
+  } catch(e){ return location.hash = "#/beheer?fout=" + encodeURIComponent("Verwijderen mislukt: " + e.message); }
+  location.hash = "#/beheer?melding=" + encodeURIComponent(`Artikel ${artikelnummer} verwijderd.`);
+  router();
+};
+
+/* Eén specificatieversie verwijderen (concept of actief). Was het de actieve
+   versie, dan heeft het artikel daarna geen actieve spec meer. */
+window._verwijderSpec = async function(specId){
+  const s = await store.alles();
+  const spec = s.specversies.find(x => String(x.id) === String(GEBRUIKT_SUPABASE ? specId : parseInt(specId)));
+  if (!spec) return;
+  if (!confirm(`Deze specificatieversie van artikel ${spec.artikelnummer} verwijderen?`)) return;
+  try {
+    if (GEBRUIKT_SUPABASE){ await store.verwijderSpec(spec.id, spec.artikelnummer); }
+    else {
+      s.specversies = s.specversies.filter(x => x.id !== spec.id);
+      const art = s.artikelen.find(a => a.artikelnummer === spec.artikelnummer);
+      if (art && art.actieve_specversie_id === spec.id) art.actieve_specversie_id = null;
+      await store.bewaar(s);
+    }
+  } catch(e){ return location.hash = "#/beheer?fout=" + encodeURIComponent("Verwijderen mislukt: " + e.message); }
+  location.hash = "#/beheer?melding=" + encodeURIComponent("Specificatie verwijderd.");
+  router();
+};
+
 async function schermRegistraties(params){
   const s = await store.alles();
   const f = { van:params.get("van")||"", tot:params.get("tot")||"", artikelnummer:params.get("artikelnummer")||"",
@@ -946,10 +1001,20 @@ window._exportXlsx = function(){
 
 /* Demo-data laden voor een snelle eerste test (alleen lokale opslag, alleen als leeg) */
 window._laadDemo = async function(){
-  if (GEBRUIKT_SUPABASE) return alert("Demo-data laden werkt alleen met lokale opslag.");
-  const s = await store.alles();
-  if (s.artikelen.length && !confirm("Er staat al data. Toch demo-data toevoegen?")) return;
-  const id = await voegSpecToe("30135","Blk 2* Carpacciomix PAD","rund",{
+  if (GEBRUIKT_SUPABASE) return alert("Voorbeelddata laden werkt alleen met lokale opslag, niet met Supabase.");
+  const bestaand = await store.alles();
+  if (bestaand.artikelen.length && !confirm("Er staat al data. Toch voorbeelddata toevoegen?")) return;
+
+  async function activeer(artikelnummer, naam, diersoort, data){
+    const id = await voegSpecToe(artikelnummer, naam, diersoort, data);
+    const st = await store.alles();
+    st.specversies.find(x=>x.id===id).status = "actief";
+    st.artikelen.find(a=>a.artikelnummer===artikelnummer).actieve_specversie_id = id;
+    await store.bewaar(st);
+    return id;
+  }
+
+  const id135 = await activeer("30135","Blk 2* Carpacciomix PAD","rund",{
     versienummer:"1", versiedatum:"3-2-2023", herkomst:"NL- BE- FR- DE", claim:"Beter Leven 2* rundvlees",
     ingredientendeclaratie:"100% rundvlees", kleur:"Friseigen kleur rood / donkerrood, geen verkleuring en geen marmering",
     temperatuur_eis:"< 5 °C bij ontvangst", tht_dagen_na_slachting:"Niet ouder dan 14 dagen na slachting",
@@ -958,12 +1023,29 @@ window._laadDemo = async function(){
     snitomschrijving:["Vast deel, dikke- dunne plaat, staartstuk, liestuk","Geheel rondom gevliesd, ontdaan van vet, zenen, pezen","Zonder bloedstippen of uitstortingen","Typische geur van fris vlees, geen bederfgeuren"],
     documenteisen:["Slachtdatum / productiedatum / THT datum aangeven","EG vermelding per krat of pallet","BLK vermeldingen op label, pakbon en factuur"],
   });
+  await activeer("20372","Vion BLK1V Buik z/b z/kn m/zw","varken",{
+    versienummer:"2", versiedatum:"2-9-2022", herkomst:"NL", claim:"Beter Leven kenmerk 1 ster",
+    ingredientendeclaratie:"100% varkensvlees", gewicht_afmeting_tolerantie:"Afmeting is leidend: 18 cm breed - 50 cm lengte (tolerantie <> 2 cm)",
+    spekdikte_vettrim:"Spekdikte maximaal 1 cm", tht_dagen_na_slachting:"Garantie maximaal 4 dagen na slachting",
+    verpakkingsvorm:"In schone krat zonder kratzak, zonder colorpaper", inhoud_per_eenheid:"4 stuks per krat, maximaal 15,2 kg",
+    palletopbouw:"E2 kratten, maximaal 8 hoog, 32 kratten op H1 pallet",
+    snitomschrijving:["Broekzijde goed verwijderen en recht afzetten","Tepelrand verwijderen","Geen insnijdingen in het zwoerd","Alle beenvliezen verwijderen (gutsen)"],
+    documenteisen:["Slachtdatum / productiedatum / THT datum aangeven","EG vermelding per krat of pallet","BLK vermeldingen op label, pakbon en factuur"],
+  });
+
   const st = await store.alles();
-  const spec = st.specversies.find(x=>x.id===id); spec.status="actief";
-  st.artikelen.find(a=>a.artikelnummer==="30135").actieve_specversie_id = id;
-  if (!st.leveranciers.includes("Vion")) st.leveranciers.push("Vion");
+  ["Vion","GOB Tilburg"].forEach(l => { if (!st.leveranciers.includes(l)) st.leveranciers.push(l); });
+  st.registraties.push({
+    id: st.volgnr++, aangemaakt_op: new Date().toISOString(),
+    datum_tijd: "2026-07-15 09:30", artikelnummer: "30135", specversie_id: id135,
+    leverancier: "Vion", batch_pakbon: "PB-8891", temperatuur_gemeten: 3.4, tht_slachtdatum: "2026-07-25",
+    oordeel_product: "akkoord", oordeel_verpakking: "akkoord", oordeel_documenten: "afwijking",
+    afwijking_omschrijving: "EG-nummer ontbrak op pakbon", eindoordeel: "goedgekeurd_met_opmerking", controleur: "TH",
+  });
   await store.bewaar(st);
-  location.hash = "#/beheer?melding=" + encodeURIComponent("Demo-artikel 30135 toegevoegd. Zoek op '30135' als controleur.");
+
+  alert("Voorbeelddata geladen: artikelen 30135 en 20372, twee leveranciers en één registratie.");
+  router();
 };
 
 router();
