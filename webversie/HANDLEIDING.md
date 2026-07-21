@@ -120,7 +120,15 @@ kiest hieruit bij het registreren.
 ### 3.7 Registraties bekijken, filteren en exporteren
 **Registraties**-scherm:
 - Filter op periode, artikel, leverancier en eindoordeel.
-- Tellers: aantal registraties en aantal met afwijking; afkeurpercentage per leverancier.
+- Tellers: aantal registraties, aantal met afwijking en aantal afgekeurd.
+- **Dashboard** met twee interactieve grafieken (bewegen mee met de filters):
+  - **Kwaliteit in de tijd** — gestapelde kolommen per dag (of per week bij een
+    langere periode), gesplitst op eindoordeel (groen = Goedgekeurd, geel =
+    Geaccepteerd met tekortkoming, koraal = Afgekeurd). Beweeg met de muis over een
+    kolomdeel voor de aantallen.
+  - **Afwijkingen per onderdeel** — staafdiagram dat toont waar de tekortkomingen
+    zitten (Product / Verpakking en pallet / Documenten).
+- **Afkeur per leverancier** — tabel met afkeurpercentage per leverancier.
 - **Exporteren (Excel)** — alle registraties in platte kolommen, geschikt voor draaitabellen.
 - **Verwijderen** per registratie.
 

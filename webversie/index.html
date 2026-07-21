@@ -88,6 +88,19 @@ table.lijst tr:hover td { background:#faf6ee; }
 .opslagbadge { font-size:.72rem; background:rgba(255,255,255,.14); padding:.3rem .7rem; border-radius:999px; }
 .spinner { display:inline-block; width:1rem; height:1rem; border:3px solid #cfd6c4; border-top-color:#E8654A; border-radius:50%; animation:draai .8s linear infinite; vertical-align:middle; }
 @keyframes draai { to { transform:rotate(360deg); } }
+.grafiekgrid { display:grid; grid-template-columns:repeat(auto-fit,minmax(320px,1fr)); gap:1.2rem; }
+.grafiek h3 { font-size:.95rem; color:#375623; margin:0 0 .2rem; }
+.grafiek .sub { font-size:.78rem; color:#7b8470; margin:0 0 .6rem; }
+.grafiek svg { width:100%; height:auto; display:block; overflow:visible; }
+.grafiek svg text { font-family:inherit; }
+.grafiek .mark { transition:opacity .12s; cursor:default; }
+.grafiek .mark:hover { opacity:.82; }
+.legenda { display:flex; flex-wrap:wrap; gap:.4rem 1rem; margin-top:.6rem; font-size:.8rem; color:#3a4033; }
+.legenda span { display:inline-flex; align-items:center; gap:.35rem; }
+.legenda i { width:11px; height:11px; border-radius:3px; display:inline-block; }
+#grafiek-tip { position:fixed; z-index:9999; pointer-events:none; background:#2b3720; color:#fff; font-size:.78rem;
+  padding:.4rem .6rem; border-radius:8px; box-shadow:0 2px 10px rgba(0,0,0,.25); opacity:0; transition:opacity .1s; max-width:220px; }
+#grafiek-tip b { color:#f5efe6; }
 </style>
 </head>
 <body>
@@ -1281,6 +1294,92 @@ window._verwijderRegistratie = async function(id){
   router();
 };
 
+/* ---- Dashboard-grafiekjes voor het registratie-overzicht (inline SVG, geen externe library) ---- */
+const _EIND_KLEUR = { goedgekeurd:"#5a8a34", goedgekeurd_met_opmerking:"#E0A423", afgekeurd:"#E8654A" };
+const _EIND_LABEL = { goedgekeurd:"Goedgekeurd", goedgekeurd_met_opmerking:"Geaccepteerd met tekortkoming", afgekeurd:"Afgekeurd" };
+
+/* Grafiek 1 — waar zitten de afwijkingen? (horizontale staven per onderdeel) */
+function _grafiekOnderdeel(rijen){
+  const cats = [["oordeel_product","Product"],["oordeel_verpakking","Verpakking en pallet"],["oordeel_documenten","Documenten"]];
+  const data = cats.map(([v,l])=>({ l, n: rijen.filter(r=>r[v]==="afwijking").length }));
+  const totAfw = data.reduce((a,d)=>a+d.n,0);
+  const max = Math.max(1, ...data.map(d=>d.n));
+  const W=380, rowH=40, top=8, labelW=118, x0=labelW+8, barMax=W-x0-34;
+  const H = top + data.length*rowH + 4;
+  let body="";
+  data.forEach((d,i)=>{
+    const cy = top + i*rowH + rowH/2;
+    const w = d.n===0 ? 0 : Math.max(4, barMax * d.n/max);
+    body += `<text x="${labelW}" y="${cy+4}" text-anchor="end" font-size="12" fill="#3a4033">${esc(d.l)}</text>`;
+    if (w>0) body += `<rect class="mark" x="${x0}" y="${cy-9}" width="${w}" height="18" rx="4" fill="#375623"`
+      + ` data-tip="<b>${esc(d.l)}</b><br>${d.n} afwijking${d.n===1?"":"en"}"><title>${esc(d.l)}: ${d.n}</title></rect>`;
+    body += `<text x="${x0+w+6}" y="${cy+4}" font-size="12" font-weight="700" fill="#375623">${d.n}</text>`;
+  });
+  return `<div class="grafiek"><h3>Afwijkingen per onderdeel</h3>
+    <p class="sub">Waar zitten de tekortkomingen? (${totAfw} afwijking${totAfw===1?"":"en"} in totaal)</p>
+    <svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Afwijkingen per onderdeel">${body}</svg></div>`;
+}
+
+function _maandag(iso){ const dt=new Date(iso+"T00:00:00"); const dag=(dt.getDay()+6)%7; dt.setDate(dt.getDate()-dag); return dt.toISOString().slice(0,10); }
+
+/* Grafiek 2 — kwaliteit in de tijd (gestapelde kolommen per dag/week, gesplitst op eindoordeel) */
+function _grafiekTijd(rijen){
+  const leeg = ()=>({goedgekeurd:0,goedgekeurd_met_opmerking:0,afgekeurd:0});
+  const eindsoorten = ["goedgekeurd","goedgekeurd_met_opmerking","afgekeurd"];
+  const byDay = {};
+  rijen.forEach(r=>{ const d=(r.datum_tijd||"").slice(0,10); if(!d) return;
+    const o=byDay[d]||(byDay[d]=leeg()); if(o[r.eindoordeel]!=null) o[r.eindoordeel]++; });
+  let days = Object.keys(byDay).sort();
+  let buckets, perWeek = days.length>10;
+  if (perWeek){
+    const byWk={}; days.forEach(d=>{ const k=_maandag(d); const o=byWk[k]||(byWk[k]=leeg()); eindsoorten.forEach(e=>o[e]+=byDay[d][e]); });
+    buckets = Object.keys(byWk).sort().map(k=>({label:formatDatum(k).slice(0,5),...byWk[k]}));
+  } else {
+    buckets = days.map(d=>({label:formatDatum(d).slice(0,5),...byDay[d]}));
+  }
+  const W=380, H=210, top=14, bottom=30, left=8, right=8;
+  const plotH=H-top-bottom, plotW=W-left-right, base=top+plotH;
+  const max = Math.max(1, ...buckets.map(b=>b.goedgekeurd+b.goedgekeurd_met_opmerking+b.afgekeurd));
+  const step = plotW/buckets.length, bw = Math.min(46, step*0.66);
+  let body = `<line x1="${left}" y1="${base}" x2="${left+plotW}" y2="${base}" stroke="#d8d3c6" stroke-width="1"/>`;
+  buckets.forEach((b,i)=>{
+    const cx = left + step*i + step/2;
+    const tot = b.goedgekeurd+b.goedgekeurd_met_opmerking+b.afgekeurd;
+    let y = base;
+    eindsoorten.forEach(e=>{ const v=b[e]; if(!v) return;
+      const h=v/max*plotH; y-=h;
+      body += `<rect class="mark" x="${(cx-bw/2).toFixed(1)}" y="${y.toFixed(1)}" width="${bw.toFixed(1)}" height="${h.toFixed(1)}" rx="3"`
+        + ` fill="${_EIND_KLEUR[e]}" stroke="#fff" stroke-width="1"`
+        + ` data-tip="<b>${esc(b.label)}</b><br>${_EIND_LABEL[e]}: ${v}"><title>${_EIND_LABEL[e]}: ${v}</title></rect>`;
+    });
+    body += `<text x="${cx}" y="${(y-4).toFixed(1)}" text-anchor="middle" font-size="11" font-weight="700" fill="#3a4033">${tot}</text>`;
+    body += `<text x="${cx}" y="${base+15}" text-anchor="middle" font-size="10" fill="#7b8470">${esc(b.label)}</text>`;
+  });
+  const leg = `<div class="legenda">${eindsoorten.map(e=>`<span><i style="background:${_EIND_KLEUR[e]}"></i>${_EIND_LABEL[e]}</span>`).join("")}</div>`;
+  return `<div class="grafiek"><h3>Kwaliteit in de tijd</h3>
+    <p class="sub">Registraties per ${perWeek?"week":"dag"}, gesplitst op eindoordeel</p>
+    <svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Registraties per periode, gesplitst op eindoordeel">${body}</svg>${leg}</div>`;
+}
+
+/* Koppelt de zwevende tooltip aan de grafieken */
+function _wireGrafiekTip(){
+  let tip = document.getElementById("grafiek-tip");
+  if (!tip){ tip=document.createElement("div"); tip.id="grafiek-tip"; document.body.appendChild(tip); }
+  const host = document.getElementById("reg-charts"); if(!host) return;
+  host.addEventListener("mousemove", e=>{
+    const m = e.target.closest("[data-tip]");
+    if(!m){ tip.style.opacity=0; return; }
+    tip.innerHTML = m.getAttribute("data-tip");
+    tip.style.opacity = 1;
+    const r = tip.getBoundingClientRect();
+    let x=e.clientX+14, y=e.clientY+14;
+    if(x+r.width>window.innerWidth) x=e.clientX-r.width-14;
+    if(y+r.height>window.innerHeight) y=e.clientY-r.height-14;
+    tip.style.left=x+"px"; tip.style.top=y+"px";
+  });
+  host.addEventListener("mouseleave", ()=>{ tip.style.opacity=0; });
+}
+
 async function schermRegistraties(params){
   const s = await store.alles();
   const f = { van:params.get("van")||"", tot:params.get("tot")||"", artikelnummer:params.get("artikelnummer")||"",
@@ -1294,6 +1393,7 @@ async function schermRegistraties(params){
   if (f.eindoordeel) rijen = rijen.filter(r=>r.eindoordeel===f.eindoordeel);
 
   const afwijkingen = rijen.filter(r=>["afwijking"].some(x=>[r.oordeel_product,r.oordeel_verpakking,r.oordeel_documenten].includes(x))).length;
+  const afkeur = rijen.filter(r=>r.eindoordeel==="afgekeurd").length;
   const perLev = {};
   rijen.forEach(r=>{ const n=r.leverancier||"(onbekend)"; const st=perLev[n]||(perLev[n]={totaal:0,afgekeurd:0}); st.totaal++; if(r.eindoordeel==="afgekeurd") st.afgekeurd++; });
   Object.values(perLev).forEach(st=>st.pct = st.totaal ? Math.round(1000*st.afgekeurd/st.totaal)/10 : 0);
@@ -1316,7 +1416,10 @@ async function schermRegistraties(params){
     <div class="tellers">
       <div class="teller"><div class="waarde">${rijen.length}</div><div class="label">Registraties</div></div>
       <div class="teller"><div class="waarde">${afwijkingen}</div><div class="label">Met afwijking</div></div>
+      <div class="teller"><div class="waarde">${afkeur}</div><div class="label">Afgekeurd</div></div>
     </div>
+    ${rijen.length?`<div class="kaart" id="reg-charts"><span class="sectielabel">Dashboard</span>
+      <div class="grafiekgrid">${_grafiekTijd(rijen)}${_grafiekOnderdeel(rijen)}</div></div>`:""}
     ${Object.keys(perLev).length?`<div class="kaart"><span class="sectielabel">Afkeur per leverancier</span>
       <table class="lijst"><tr><th>Leverancier</th><th>Registraties</th><th>Afgekeurd</th><th>% afkeur</th></tr>
       ${Object.entries(perLev).sort().map(([n,st])=>`<tr><td>${esc(n)}</td><td>${st.totaal}</td><td>${st.afgekeurd}</td><td>${st.pct}%</td></tr>`).join("")}
@@ -1342,6 +1445,7 @@ async function schermRegistraties(params){
     ["van","tot","artikelnummer","leverancier","eindoordeel"].forEach(n=>{ if(e.target[n].value) p.set(n,e.target[n].value); });
     location.hash = "#/beheer/registraties?" + p.toString();
   });
+  _wireGrafiekTip();
 }
 
 window._exportXlsx = function(){
