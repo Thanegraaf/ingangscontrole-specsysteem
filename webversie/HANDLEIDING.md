@@ -46,12 +46,13 @@ De controleur heeft twee schermen: opzoeken en de specificatie met registratie.
    - **Beoordeling per onderdeel** (Product / Verpakking en pallet / Documenten):
      kies **Akkoord** of **Afwijking**. Bij Afwijking verschijnt een
      **omschrijvingsveld voor dat specifieke onderdeel** (verplicht).
-   - **Eindoordeel**: Goedgekeurd / Goedgekeurd met opmerking / Afgekeurd.
+   - **Eindoordeel**: Goedgekeurd / Geaccepteerd met tekortkoming / Afgekeurd.
    - **Naam of initialen controleur**.
 3. Klik op **Opslaan**.
 4. Na opslaan zie je een **bevestigingsscherm** met het eindoordeel — en bij een
-   afwijking de **afwijkingsmail** (zie 2.4). De specificatie verdwijnt zodat het
-   overzichtelijk blijft. Kies **Nog een levering registreren** of **Naar startscherm**.
+   afwijking, afkeuring of acceptatie met tekortkoming de **melding-mail** (zie 2.4).
+   De specificatie verdwijnt zodat het overzichtelijk blijft. Kies **Nog een
+   levering registreren** of **Naar startscherm**.
 
 ### 2.3 Temperatuur: actie bij normoverschrijding
 Het systeem toont automatisch de juiste procedure:
@@ -63,8 +64,10 @@ Het systeem toont automatisch de juiste procedure:
   PRO 510, klacht binnen 1 week volgens PRO 600, kwaliteitsdienst noteert in het
   dashboard.* **Het eindoordeel wordt dan automatisch op "Afgekeurd" gezet.**
 
-### 2.4 Afwijkingsmail
-Bij een registratie met een afwijking maakt het systeem automatisch een mail:
+### 2.4 Melding-mail
+Bij elke registratie die **niet** een schone goedkeuring is — dus bij een
+afwijking, bij "Afgekeurd", of bij "Geaccepteerd met tekortkoming" — maakt het
+systeem automatisch een mail:
 - **Openen in Outlook** — opent een concept-mail aan Kwaliteit, Inkoop vlees en Bedrijfsbureau.
 - **Kopiëren** — zet de mailtekst op het klembord.
 De mail bevat de leveringsgegevens, de afwijking per onderdeel, de gemeten

@@ -208,7 +208,7 @@ const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? "").replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 const jsstr = (s) => String(s ?? "").replace(/\\/g, "\\\\").replace(/'/g, "\\'");  // veilig in een onclick=""
 const formatDatum = (iso) => { if(!iso) return ""; const [j,m,d] = iso.split("-"); return (d&&m&&j) ? `${d}-${m}-${j}` : iso; };  // yyyy-mm-dd -> dd-mm-yyyy
-const EINDOORDEEL = { goedgekeurd:"Goedgekeurd", goedgekeurd_met_opmerking:"Goedgekeurd met opmerking", afgekeurd:"Afgekeurd" };
+const EINDOORDEEL = { goedgekeurd:"Goedgekeurd", goedgekeurd_met_opmerking:"Geaccepteerd met tekortkoming", afgekeurd:"Afgekeurd" };
 const DIERSOORT = { rund:"Rund", varken:"Varken", overig:"Overig" };
 const BLOK = { product:"Controlepunten product", verpakking:"Verpakking en pallet", documenten:"Documentcontrole" };
 // Beoordelingsblokken in het registratieformulier (labels)
@@ -793,15 +793,16 @@ window._regSubmit = async function(){
     else { const s = await store.alles(); reg.id = s.volgnr++; reg.aangemaakt_op = new Date().toISOString(); s.registraties.push(reg); await store.bewaar(s); }
   } catch(e){ foutEl.textContent = "Opslaan mislukt: " + e.message; foutEl.style.display = "block"; return; }
 
-  const afwijkingAanwezig = Object.values(oordelen).includes("afwijking");
+  // Mail opstellen bij een afwijking, bij afkeuring, of bij acceptatie met tekortkoming
+  const maakMail = Object.values(oordelen).includes("afwijking") || reg.eindoordeel !== "goedgekeurd";
   let mailHtml = "";
-  if (afwijkingAanwezig){
+  if (maakMail){
     _laatsteMail = composeMail(reg, { naam:_spec.naam, tempEisTekst:_spec.tempEisTekst, tempNorm:_spec.tempNorm, afwPerBlok });
     const mailto = `mailto:${_laatsteMail.to}?subject=${encodeURIComponent(_laatsteMail.subject)}&body=${encodeURIComponent(_laatsteMail.body)}`;
     const preview = `Aan: ${_laatsteMail.to}\nOnderwerp: ${_laatsteMail.subject}\n\n${_laatsteMail.body}`;
     mailHtml = `<div class="mailkaart">
-      <strong>Afwijkingsmail</strong>
-      <p style="margin:.3rem 0">Er is een afwijking geregistreerd. Meld dit aan Kwaliteit, Inkoop vlees en Bedrijfsbureau.</p>
+      <strong>Melding levering</strong>
+      <p style="margin:.3rem 0">Meld deze levering aan Kwaliteit, Inkoop vlees en Bedrijfsbureau.</p>
       <div class="mailknoppen">
         <a class="knop accent" href="${mailto}">Openen in Outlook</a>
         <button class="knop" type="button" onclick="window._kopieerMail()">Kopiëren</button>
@@ -818,7 +819,7 @@ window._regSubmit = async function(){
    bij een afwijking, de mail. */
 function schermBevestiging(reg, mailHtml){
   const badge = reg.eindoordeel === "goedgekeurd" ? `<span class="badge goed">Goedgekeurd</span>`
-    : reg.eindoordeel === "goedgekeurd_met_opmerking" ? `<span class="badge matig">Goedgekeurd met opmerking</span>`
+    : reg.eindoordeel === "goedgekeurd_met_opmerking" ? `<span class="badge matig">Geaccepteerd met tekortkoming</span>`
     : `<span class="badge fout">Afgekeurd</span>`;
   const naam = _spec && _spec.naam ? " — " + esc(_spec.naam) : "";
   toon(`
@@ -1331,7 +1332,7 @@ async function schermRegistraties(params){
           o==="akkoord"?`<span class="badge goed">✓</span>`:o==="afwijking"?`<span class="badge fout">✗</span>`:`<span class="badge neutraal">–</span>`).join(" ")}
           ${r.afwijking_omschrijving?`<br><small>${esc(r.afwijking_omschrijving)}</small>`:""}</td>
         <td>${r.eindoordeel==="goedgekeurd"?`<span class="badge goed">Goedgekeurd</span>`
-             :r.eindoordeel==="goedgekeurd_met_opmerking"?`<span class="badge matig">Goedgekeurd met opmerking</span>`
+             :r.eindoordeel==="goedgekeurd_met_opmerking"?`<span class="badge matig">Geaccepteerd met tekortkoming</span>`
              :`<span class="badge fout">Afgekeurd</span>`}</td>
         <td>${esc(r.controleur)}</td>
         <td><button class="knop klein gevaar" onclick="window._verwijderRegistratie('${r.id}')">Verwijderen</button></td></tr>`).join("")}
