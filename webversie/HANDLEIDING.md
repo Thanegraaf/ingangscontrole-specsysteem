@@ -1,0 +1,153 @@
+# Handleiding — Specificatiesysteem Ingangscontrole (DGS, Ontvangst Vers)
+
+Dit systeem maakt productspecificaties digitaal beschikbaar en registreert de
+ingangscontrole van vlees grondstoffen. Er zijn twee rollen: de **Controleur**
+(controleert leveringen) en de **Beheerder** (onderhoudt de specificaties).
+
+---
+
+## 1. Openen en inloggen
+
+- Open het bestand **`index.html`** (dubbelklikken opent het in de browser).
+- Rechtsboven staat een badge: **Supabase** = centrale opslag (aanbevolen),
+  **Lokale opslag** = alleen op deze computer.
+- Het startscherm is het **Controleur**-scherm.
+- Beheer openen: klik rechtsboven op **Beheer** en voer de code **`0000`** in.
+  De toegang blijft open zolang het tabblad open staat.
+
+---
+
+## 2. Voor de Controleur
+
+De controleur heeft twee schermen: opzoeken en de specificatie met registratie.
+
+### 2.1 Een artikel opzoeken
+1. Typ het **artikelnummer** in het zoekveld, of scroll door de lijst **Alle
+   artikelen** en klik op het juiste artikel.
+2. De specificatie opent met vijf blokken:
+   - **1 Productidentificatie** — artikelnummer, naam, diersoort, versie, herkomst, claim, ingrediënten.
+   - **2 Referentiefoto's** — klik op een foto om te vergroten.
+   - **3 Controlepunten product** — gewicht/afmeting, kleur, temperatuureis, dagen na slachting, snitomschrijving.
+   - **4 Verpakking en pallet**.
+   - **5 Documentcontrole**.
+
+### 2.2 Een levering registreren
+1. Klik op **Levering registreren**. Het formulier verschijnt onder de spec,
+   zodat de afspraken zichtbaar blijven tijdens het invullen.
+2. Vul in:
+   - **Datum** en **Tijd** (24-uurs, bijv. `14:30`) — staan al voorgevuld.
+   - **Leverancier** (keuzelijst) en **Batch/pakbon**.
+   - **Temperatuur bij ontvangst (°C)**:
+     - Onder het veld staat de **interne norm** uit de spec en de **wettelijke norm (< 7 °C)**.
+     - Bij overschrijding verschijnt automatisch de **actie-procedure** (zie 2.3).
+   - **THT** en **Slachtdatum** (beide kunnen worden ingevuld):
+     - Het systeem berekent automatisch het aantal **dagen na slachting** en toont
+       of dit **binnen de norm** (groen) of **te oud** (rood) is volgens de spec.
+   - **Beoordeling per onderdeel** (Product / Verpakking en pallet / Documenten):
+     kies **Akkoord** of **Afwijking**. Bij Afwijking verschijnt een
+     **omschrijvingsveld voor dat specifieke onderdeel** (verplicht).
+   - **Eindoordeel**: Goedgekeurd / Goedgekeurd met opmerking / Afgekeurd.
+   - **Naam of initialen controleur**.
+3. Klik op **Opslaan**.
+4. Na opslaan zie je een **bevestigingsscherm** met het eindoordeel — en bij een
+   afwijking de **afwijkingsmail** (zie 2.4). De specificatie verdwijnt zodat het
+   overzichtelijk blijft. Kies **Nog een levering registreren** of **Naar startscherm**.
+
+### 2.3 Temperatuur: actie bij normoverschrijding
+Het systeem toont automatisch de juiste procedure:
+
+- **Boven de interne norm** (spec) → *partij blokkeren, temperatuur in Reflex
+  vermelden, melden bij productieleiding en KAM.*
+- **Boven de wettelijke norm (> 7 °C)** → *Kwaliteitsdienst en bedrijfsleiding
+  waarschuwen, partij weigeren en retour (chauffeur aanwezig) of blokkeren volgens
+  PRO 510, klacht binnen 1 week volgens PRO 600, kwaliteitsdienst noteert in het
+  dashboard.* **Het eindoordeel wordt dan automatisch op "Afgekeurd" gezet.**
+
+### 2.4 Afwijkingsmail
+Bij een registratie met een afwijking maakt het systeem automatisch een mail:
+- **Openen in Outlook** — opent een concept-mail aan Kwaliteit, Inkoop vlees en Bedrijfsbureau.
+- **Kopiëren** — zet de mailtekst op het klembord.
+De mail bevat de leveringsgegevens, de afwijking per onderdeel, de gemeten
+temperatuur met normen, en of de levering is **geaccepteerd** (alleen melden aan
+de leverancier) of **niet aangenomen** (moet gecommuniceerd worden).
+
+---
+
+## 3. Voor de Beheerder
+
+Beheer openen: **Beheer** → code **`0000`**. De navigatie toont:
+**Specificaties · Registraties · Leveranciers · Controleur**.
+
+### 3.1 Specificatie toevoegen via PDF (met AI)
+1. Bij **Specificatie uploaden**: kies een PDF en klik **Uploaden en uitlezen**.
+2. Het systeem haalt de foto's uit de PDF. Als AI beschikbaar is, leest het ook
+   de gegevens automatisch uit (artikelnummer, naam, temperatuureis, dagen na
+   slachting, snitomschrijving, documenteisen, enz.).
+   - *AI werkt automatisch binnen claude.ai; voor de lokale versie is een
+     Supabase Edge Function nodig. Zonder AI verschijnt de ruwe PDF-tekst als hulp.*
+3. Het **bewerkscherm** opent. Controleer en corrigeer alle velden, stel de
+   fototypes bij (product / pallet / referentietabel) en voeg eventueel eigen
+   controlepunten toe.
+4. Klik **Opslaan en activeren**. Pas dan ziet de controleur de specificatie.
+
+### 3.2 Specificatie handmatig aanmaken
+Gebruik **Artikel handmatig aanmaken** als er geen PDF is. Vul artikelnummer,
+naam en diersoort in, en werk daarna het bewerkscherm bij.
+
+### 3.3 Versiebeheer
+Bij een nieuwe versie blijft de oude bewaard (gearchiveerd). Registraties blijven
+altijd verwijzen naar de versie die op dat moment actief was.
+
+### 3.4 Belangrijke velden voor de automatische controles
+Vul deze in de spec goed in, want de controleur-controles gebruiken ze:
+- **Temperatuureis** → de interne temperatuurnorm (bijv. `< 5 °C`). Leeg laten
+  als de spec geen temperatuur noemt; dan geldt alleen de wettelijke norm (< 7 °C).
+- **THT / max. dagen na slachting** → bijv. `max 4 dagen na slachting`. Hieruit
+  berekent het systeem automatisch of een levering te oud is.
+
+### 3.5 Specificaties / artikelen verwijderen
+- **Specificaties**-scherm: knop **Verwijderen** per artikel (verwijdert het
+  artikel en al zijn versies) of per concept. Eerdere registraties blijven bewaard.
+- Op het bewerkscherm: **Specificatie verwijderen**.
+
+### 3.6 Leveranciers
+**Leveranciers**-scherm: leveranciers toevoegen of verwijderen. De controleur
+kiest hieruit bij het registreren.
+
+### 3.7 Registraties bekijken, filteren en exporteren
+**Registraties**-scherm:
+- Filter op periode, artikel, leverancier en eindoordeel.
+- Tellers: aantal registraties en aantal met afwijking; afkeurpercentage per leverancier.
+- **Exporteren (Excel)** — alle registraties in platte kolommen, geschikt voor draaitabellen.
+- **Verwijderen** per registratie.
+
+---
+
+## 4. Instellingen (voor de beheerder/ICT)
+
+Bovenin `index.html`, in het blok **CONFIG**, staan:
+- **BEHEER_CODE** — de toegangscode voor beheer (standaard `0000`).
+- **MAIL_KWALITEIT / MAIL_INKOOP / MAIL_BEDRIJFSBUREAU** — de e-mailadressen voor
+  de afwijkingsmail. *Vul hier de echte adressen in.*
+- **SUPABASE_URL / SUPABASE_ANON_KEY** — de koppeling met de centrale database.
+- **EXTRACT_ENDPOINT** — (optioneel) de Supabase Edge Function voor AI-extractie
+  op de lokale versie.
+
+**Let op:** het bestand met ingevulde sleutels is intern; zet het niet op een
+openbare locatie.
+
+---
+
+## 5. Kort stappenschema (ophangen bij Ontvangst Vers)
+
+**Controleur — bij elke levering:**
+1. Artikelnummer opzoeken.
+2. Levering registreren: datum/tijd, leverancier, batch, **temperatuur**, **THT + slachtdatum**.
+3. Let op de kleuren: **groen = binnen norm**, **rood = actie nodig** (volg de procedure op het scherm).
+4. Per onderdeel Akkoord/Afwijking + eindoordeel + je initialen → **Opslaan**.
+5. Bij een afwijking: **mail openen/kopiëren** en versturen.
+
+**Beheerder — bij een nieuwe of gewijzigde spec:**
+1. PDF uploaden (of handmatig aanmaken).
+2. Gegevens controleren in het bewerkscherm (let op temperatuureis en dagen na slachting).
+3. **Opslaan en activeren**.
