@@ -38,6 +38,7 @@ h1 { font-size:1.5rem; } h2 { font-size:1.1rem; }
 .melding.fout { background:#fbdad2; border-left-color:#E8654A; }
 .temp-proc { background:#fdeecb; border-left:5px solid #8a6414; padding:.7rem 1rem; border-radius:8px; margin-top:.5rem; }
 .temp-proc.legaal { background:#fbdad2; border-left-color:#a33a24; }
+.temp-proc.ok { background:#dfeccf; border-left-color:#375623; }
 .temp-proc ul { margin:.4rem 0 0; padding-left:1.2rem; } .temp-proc li { margin:.15rem 0; }
 .temp-hint { font-size:.85rem; color:#6b7360; margin-top:.3rem; }
 .temp-hint.ok { color:#375623; font-weight:700; }
@@ -234,6 +235,21 @@ function parseTempNorm(tekst){
   if (!tekst) return null;
   const m = String(tekst).replace(",", ".").match(/(\d+(?:\.\d+)?)/);
   return m ? parseFloat(m[1]) : null;
+}
+
+/* Haal het maximum aantal dagen na slachting uit de spec-tekst
+   (bv "max 4 dagen na slachting" -> 4, "age of 7 days" -> 7) */
+function parseMaxDagen(tekst){
+  if (!tekst) return null;
+  const m = String(tekst).match(/(\d+)\s*(dag|day)/i);
+  return m ? parseInt(m[1], 10) : null;
+}
+
+/* Aantal hele dagen tussen twee yyyy-mm-dd datums (ontvangst - slacht) */
+function dagenTussen(vanIso, totIso){
+  const a = Date.parse(vanIso), b = Date.parse(totIso);
+  if (isNaN(a) || isNaN(b)) return null;
+  return Math.round((b - a) / 86400000);
 }
 
 /* Stelt de afwijkingsmail samen. ctx: {naam, tempEisTekst, tempNorm, afwPerBlok} */
@@ -572,7 +588,8 @@ async function schermSpec(artikelnummer, openReg=false){
 
   // Registratie blijft op deze pagina staan, zodat de afspraken zichtbaar blijven
   _spec = { artikelnummer: a.artikelnummer, id: spec.id, naam: a.interne_artikelnaam || "",
-            tempEisTekst: spec.temperatuur_eis || "", tempNorm: parseTempNorm(spec.temperatuur_eis) };
+            tempEisTekst: spec.temperatuur_eis || "", tempNorm: parseTempNorm(spec.temperatuur_eis),
+            maxDagen: parseMaxDagen(spec.tht_dagen_na_slachting) };
   const form = $("regform");
   if (form){
     form.querySelectorAll(".radiogroep input").forEach(r => r.addEventListener("change", ()=>{
@@ -606,8 +623,11 @@ window._evalueerTemp = function(){
   if (!isNaN(t) && t > WETTELIJKE_TEMP_NORM){
     proc.classList.add("legaal");
     proc.innerHTML = `<strong>Temperatuur boven de wettelijke norm (< ${WETTELIJKE_TEMP_NORM} °C) — partij weigeren.</strong>
-      <ul>${TEMP_PROC_WETTELIJK.map(x=>`<li>${esc(x)}</li>`).join("")}</ul>`;
+      <ul>${TEMP_PROC_WETTELIJK.map(x=>`<li>${esc(x)}</li>`).join("")}</ul>
+      <p style="margin:.4rem 0 0">Het eindoordeel is automatisch op <strong>Afgekeurd</strong> gezet.</p>`;
     proc.style.display = "block";
+    const eind = document.querySelector('select[name=eindoordeel]');   // wettelijke norm overschreden -> automatisch afkeuren
+    if (eind) eind.value = "afgekeurd";
   } else if (!isNaN(t) && norm != null && t > norm){
     proc.innerHTML = `<strong>Temperatuur boven de interne norm (< ${norm} °C) — partij blokkeren.</strong>
       <ul>${TEMP_PROC_INTERN.map(x=>`<li>${esc(x)}</li>`).join("")}</ul>`;
@@ -618,12 +638,40 @@ window._evalueerTemp = function(){
   }
 };
 
+/* Berekent en toont of de dagen-na-slachting binnen de spec vallen */
+window._evalueerTht = function(){
+  const proc = $("tht-proc");
+  const ontvangstEl = document.querySelector('input[name=reg_datum]');
+  const slachtEl = document.querySelector('input[name=slachtdatum]');
+  if (!proc || !slachtEl) return;
+  proc.classList.remove("legaal", "ok");
+  const slacht = slachtEl.value, ontvangst = ontvangstEl ? ontvangstEl.value : "";
+  if (!slacht || !ontvangst){ proc.style.display = "none"; return; }
+  const dagen = dagenTussen(slacht, ontvangst);   // ontvangst - slacht
+  const max = _spec ? _spec.maxDagen : null;
+  if (dagen == null){ proc.style.display = "none"; return; }
+  if (dagen < 0){
+    proc.classList.add("legaal");
+    proc.innerHTML = `<strong>De slachtdatum ligt ná de ontvangstdatum — controleer de ingevoerde data.</strong>`;
+    proc.style.display = "block";
+  } else if (max != null && dagen > max){
+    proc.classList.add("legaal");
+    proc.innerHTML = `<strong>Te oud: ${dagen} dagen na slachting, de spec staat maximaal ${max} dagen toe.</strong> Beoordeel het productblok als afwijking.`;
+    proc.style.display = "block";
+  } else {
+    proc.classList.add("ok");
+    proc.innerHTML = `Binnen norm: ${dagen} dag(en) na slachting${max != null ? ` (spec: max ${max} dagen)` : ""}.`;
+    proc.style.display = "block";
+  }
+};
+
 /* De registratiesectie onderaan de specweergave (zelfde pagina) */
 function regSectieHtml(a, spec, leveranciers){
   const nuLokaal = new Date(Date.now() - new Date().getTimezoneOffset()*60000).toISOString();
   const vandaag = nuLokaal.slice(0,10);
   const nutijd = nuLokaal.slice(11,16);   // 24-uurs HH:MM
   const tempNorm = parseTempNorm(spec.temperatuur_eis);
+  const maxDagen = parseMaxDagen(spec.tht_dagen_na_slachting);
   const normHint = tempNorm != null
     ? `Interne norm uit spec: < ${tempNorm} °C. Wettelijke norm: < ${WETTELIJKE_TEMP_NORM} °C.`
     : `Geen interne temperatuurnorm in de spec. Wettelijke norm: < ${WETTELIJKE_TEMP_NORM} °C.`;
@@ -636,7 +684,7 @@ function regSectieHtml(a, spec, leveranciers){
     <div id="reg-fout" class="melding fout" style="display:none"></div>
     <form id="regform" style="display:none">
       <div class="formregel-2">
-        <div><label class="veld">Datum</label><input type="date" name="reg_datum" value="${vandaag}"></div>
+        <div><label class="veld">Datum</label><input type="date" name="reg_datum" value="${vandaag}" oninput="window._evalueerTht()"></div>
         <div><label class="veld">Tijd (24-uurs, uu:mm)</label><input type="text" name="reg_tijd" value="${nutijd}" placeholder="uu:mm" inputmode="numeric" maxlength="5"></div>
       </div>
       <div class="formregel-2">
@@ -654,8 +702,10 @@ function regSectieHtml(a, spec, leveranciers){
       <div id="temp-proc" class="temp-proc" style="display:none"></div>
       <div class="formregel-2">
         <div><label class="veld">THT</label><input type="date" name="tht"></div>
-        <div><label class="veld">Slachtdatum</label><input type="date" name="slachtdatum"></div>
+        <div><label class="veld">Slachtdatum</label><input type="date" name="slachtdatum" oninput="window._evalueerTht()"></div>
       </div>
+      <div class="temp-hint" id="tht-hint">${esc(maxDagen != null ? "Spec: maximaal " + maxDagen + " dagen na slachting." : "Geen maximum dagen-na-slachting in de spec.")}</div>
+      <div id="tht-proc" class="temp-proc" style="display:none"></div>
       <span class="sectielabel" style="margin-top:1.2rem">Beoordeling</span>
       ${OORDEEL_BLOKKEN.map(([veld,label])=>`
         <label class="veld">${label}</label>
