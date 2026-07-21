@@ -206,6 +206,7 @@ async function initOpslag(){
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? "").replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 const jsstr = (s) => String(s ?? "").replace(/\\/g, "\\\\").replace(/'/g, "\\'");  // veilig in een onclick=""
+const formatDatum = (iso) => { if(!iso) return ""; const [j,m,d] = iso.split("-"); return (d&&m&&j) ? `${d}-${m}-${j}` : iso; };  // yyyy-mm-dd -> dd-mm-yyyy
 const EINDOORDEEL = { goedgekeurd:"Goedgekeurd", goedgekeurd_met_opmerking:"Goedgekeurd met opmerking", afgekeurd:"Afgekeurd" };
 const DIERSOORT = { rund:"Rund", varken:"Varken", overig:"Overig" };
 const BLOK = { product:"Controlepunten product", verpakking:"Verpakking en pallet", documenten:"Documentcontrole" };
@@ -379,11 +380,10 @@ async function router(){
   const beheer = delen[0] === "beheer";
   const beheerOpen = beheer && beheerOntgrendeld();
   nav(beheerOpen
-    ? `<span class="nav-link" onclick="location.hash='#/beheer'">Beheer</span>
+    ? `<span class="nav-link" onclick="location.hash='#/beheer'">Specificaties</span>
        <span class="nav-link" onclick="location.hash='#/beheer/registraties'">Registraties</span>
        <span class="nav-link" onclick="location.hash='#/beheer/leveranciers'">Leveranciers</span>
        <span class="nav-link" onclick="location.hash='#/'">Controleur</span>
-       <span class="nav-link" onclick="window._vergrendelBeheer()">Vergrendelen</span>
        <span class="opslagbadge">${GEBRUIKT_SUPABASE ? "Supabase" : "Lokale opslag"}</span>`
     : `<span class="nav-link" onclick="location.hash='#/beheer'">Beheer</span>`);
 
@@ -435,7 +435,6 @@ window._ontgrendelBeheer = function(code){
     router();
   }
 };
-window._vergrendelBeheer = function(){ sessionStorage.removeItem("beheer_ontgrendeld"); location.hash = "#/"; };
 
 window.addEventListener("hashchange", router);
 window.addEventListener("load", router);
@@ -621,7 +620,9 @@ window._evalueerTemp = function(){
 
 /* De registratiesectie onderaan de specweergave (zelfde pagina) */
 function regSectieHtml(a, spec, leveranciers){
-  const nu = new Date(Date.now() - new Date().getTimezoneOffset()*60000).toISOString().slice(0,16);
+  const nuLokaal = new Date(Date.now() - new Date().getTimezoneOffset()*60000).toISOString();
+  const vandaag = nuLokaal.slice(0,10);
+  const nutijd = nuLokaal.slice(11,16);   // 24-uurs HH:MM
   const tempNorm = parseTempNorm(spec.temperatuur_eis);
   const normHint = tempNorm != null
     ? `Interne norm uit spec: < ${tempNorm} °C. Wettelijke norm: < ${WETTELIJKE_TEMP_NORM} °C.`
@@ -635,19 +636,26 @@ function regSectieHtml(a, spec, leveranciers){
     <div id="reg-fout" class="melding fout" style="display:none"></div>
     <form id="regform" style="display:none">
       <div class="formregel-2">
-        <div><label class="veld">Datum en tijd</label><input type="datetime-local" name="datum_tijd" value="${nu}"></div>
+        <div><label class="veld">Datum</label><input type="date" name="reg_datum" value="${vandaag}"></div>
+        <div><label class="veld">Tijd (24-uurs, uu:mm)</label><input type="text" name="reg_tijd" value="${nutijd}" placeholder="uu:mm" inputmode="numeric" maxlength="5"></div>
+      </div>
+      <div class="formregel-2">
         <div><label class="veld">Leverancier</label><select name="leverancier">
           <option value="">— Kies leverancier —</option>${leveranciers.map(l=>`<option>${esc(l)}</option>`).join("")}
         </select></div>
+        <div><label class="veld">Batchnummer of referentie pakbon</label><input type="text" name="batch_pakbon"></div>
       </div>
       <div class="formregel-2">
-        <div><label class="veld">Batchnummer of referentie pakbon</label><input type="text" name="batch_pakbon"></div>
         <div><label class="veld">Temperatuur bij ontvangst (°C)</label>
           <input type="number" step="0.1" name="temperatuur_gemeten" id="temp-input" oninput="window._evalueerTemp()">
           <div class="temp-hint" id="temp-hint">${esc(normHint)}</div></div>
+        <div></div>
       </div>
       <div id="temp-proc" class="temp-proc" style="display:none"></div>
-      <label class="veld">THT of slachtdatum</label><input type="date" name="tht_slachtdatum">
+      <div class="formregel-2">
+        <div><label class="veld">THT</label><input type="date" name="tht"></div>
+        <div><label class="veld">Slachtdatum</label><input type="date" name="slachtdatum"></div>
+      </div>
       <span class="sectielabel" style="margin-top:1.2rem">Beoordeling</span>
       ${OORDEEL_BLOKKEN.map(([veld,label])=>`
         <label class="veld">${label}</label>
@@ -696,8 +704,12 @@ window._regSubmit = async function(){
   const afwPerBlok = { product:g("afw_product"), verpakking:g("afw_verpakking"), documenten:g("afw_documenten") };
   const oordelen = { product:g("oordeel_product"), verpakking:g("oordeel_verpakking"), documenten:g("oordeel_documenten") };
 
+  const datum = g("reg_datum");
+  const mTijd = g("reg_tijd").match(/^(\d{1,2}):(\d{2})$/);
   let fout = "";
-  for (const [veld,label] of OORDEEL_BLOKKEN){
+  if (!datum) fout = "Vul de datum in.";
+  else if (!mTijd || +mTijd[1] > 23 || +mTijd[2] > 59) fout = "Vul de tijd in als uu:mm in 24-uurs formaat (bijv. 14:30).";
+  if (!fout) for (const [veld,label] of OORDEEL_BLOKKEN){
     if (oordelen[veld] !== "akkoord" && oordelen[veld] !== "afwijking"){ fout = `Kies bij "${label}" Akkoord of Afwijking.`; break; }
     if (oordelen[veld] === "afwijking" && !afwPerBlok[veld]){ fout = `Vul de omschrijving van de afwijking bij "${label}" in.`; break; }
   }
@@ -707,6 +719,11 @@ window._regSubmit = async function(){
   if (fout){ foutEl.textContent = fout; foutEl.style.display = "block"; foutEl.scrollIntoView({ behavior:"smooth", block:"center" }); return; }
   foutEl.style.display = "none";
 
+  const datum_tijd = `${datum} ${mTijd[1].padStart(2,"0")}:${mTijd[2]}`;   // 24-uurs
+  const thtDelen = [];
+  if (g("tht")) thtDelen.push("THT " + formatDatum(g("tht")));
+  if (g("slachtdatum")) thtDelen.push("slacht " + formatDatum(g("slachtdatum")));
+
   // Combineer de per-onderdeel omschrijvingen tot één tekst voor opslag en overzicht
   const afwijking_omschrijving = OORDEEL_BLOKKEN
     .filter(([veld]) => oordelen[veld] === "afwijking")
@@ -714,10 +731,10 @@ window._regSubmit = async function(){
     .join(" | ");
 
   const reg = {
-    datum_tijd: g("datum_tijd").replace("T"," "), artikelnummer: _spec.artikelnummer, specversie_id: _spec.id,
+    datum_tijd, artikelnummer: _spec.artikelnummer, specversie_id: _spec.id,
     leverancier: g("leverancier"), batch_pakbon: g("batch_pakbon"),
     temperatuur_gemeten: g("temperatuur_gemeten") ? parseFloat(g("temperatuur_gemeten").replace(",",".")) : null,
-    tht_slachtdatum: g("tht_slachtdatum"),
+    tht_slachtdatum: thtDelen.join(" · "),
     oordeel_product: oordelen.product, oordeel_verpakking: oordelen.verpakking, oordeel_documenten: oordelen.documenten,
     afwijking_omschrijving, eindoordeel: g("eindoordeel"), controleur: g("controleur"),
   };
@@ -743,16 +760,29 @@ window._regSubmit = async function(){
     </div>`;
   }
 
-  form.style.display = "none";
-  const klaar = $("reg-klaar");
-  klaar.innerHTML = `<div class="melding">Registratie opgeslagen — eindoordeel: <strong>${EINDOORDEEL[reg.eindoordeel]}</strong>. De specificatie blijft hierboven zichtbaar.</div>
-    ${mailHtml}
-    <p style="margin-top:1rem">
-      <button class="knop accent" type="button" onclick="window._nieuweLevering()">Nog een levering registreren</button>
-      <a class="knop stil" href="#/">Naar startscherm</a></p>`;
-  klaar.style.display = "block";
-  klaar.scrollIntoView({ behavior:"smooth", block:"center" });
+  // Na opslaan alleen het resultaat tonen (spec verdwijnt) — overzichtelijk
+  schermBevestiging(reg, mailHtml);
 };
+
+/* Schoon bevestigingsscherm na een registratie: alleen de goedkeuring en,
+   bij een afwijking, de mail. */
+function schermBevestiging(reg, mailHtml){
+  const badge = reg.eindoordeel === "goedgekeurd" ? `<span class="badge goed">Goedgekeurd</span>`
+    : reg.eindoordeel === "goedgekeurd_met_opmerking" ? `<span class="badge matig">Goedgekeurd met opmerking</span>`
+    : `<span class="badge fout">Afgekeurd</span>`;
+  const naam = _spec && _spec.naam ? " — " + esc(_spec.naam) : "";
+  toon(`
+    <div class="kaart" style="text-align:center">
+      <h1>Registratie opgeslagen</h1>
+      <p style="font-size:1.2rem; margin:.7rem 0">Eindoordeel: ${badge}</p>
+      <p>${esc(reg.artikelnummer)}${naam}${reg.leverancier ? " · " + esc(reg.leverancier) : ""}</p>
+    </div>
+    ${mailHtml || ""}
+    <div class="kaart" style="text-align:center">
+      <button class="knop accent" type="button" onclick="window._nieuweLevering()">Nog een levering registreren</button>
+      <a class="knop stil" href="#/">Naar startscherm</a>
+    </div>`);
+}
 
 window._kopieerMail = async function(){
   if (!_laatsteMail) return;
