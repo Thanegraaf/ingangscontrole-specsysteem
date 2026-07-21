@@ -36,6 +36,15 @@ h1 { font-size:1.5rem; } h2 { font-size:1.1rem; }
 .knop:disabled { opacity:.55; cursor:default; filter:grayscale(.4); }
 .melding { background:#dfeccf; border-left:5px solid #375623; padding:.7rem 1rem; border-radius:8px; margin-bottom:1rem; }
 .melding.fout { background:#fbdad2; border-left-color:#E8654A; }
+.temp-proc { background:#fdeecb; border-left:5px solid #8a6414; padding:.7rem 1rem; border-radius:8px; margin-top:.5rem; }
+.temp-proc.legaal { background:#fbdad2; border-left-color:#a33a24; }
+.temp-proc ul { margin:.4rem 0 0; padding-left:1.2rem; } .temp-proc li { margin:.15rem 0; }
+.temp-hint { font-size:.85rem; color:#6b7360; margin-top:.3rem; }
+.temp-hint.ok { color:#375623; font-weight:700; }
+.mailkaart { background:#fff; border:2px solid #E8654A; border-radius:10px; padding:.9rem 1rem; margin-top:1rem; }
+.mailknoppen { margin:.6rem 0; display:flex; gap:.6rem; flex-wrap:wrap; }
+.mailpreview { white-space:pre-wrap; font-size:.85rem; background:#faf6ee; border-radius:8px; padding:.7rem; max-height:220px; overflow:auto; }
+.afwijking-blok { margin:.2rem 0 .6rem; }
 .veldenlijst { margin:0; }
 .veldenlijst dt { font-weight:700; color:#375623; margin-top:.5rem; }
 .veldenlijst dd { margin:.1rem 0 0; }
@@ -100,6 +109,11 @@ const CONFIG = {
   SUPABASE_URL: "",          // bv. "https://xxxx.supabase.co"
   SUPABASE_ANON_KEY: "",     // de anon/public key uit je Supabase-project
   EXTRACT_ENDPOINT: "",      // URL van de Supabase Edge Function voor AI-extractie
+  BEHEER_CODE: "0000",       // toegangscode voor het beheerscherm
+  // E-mailadressen voor de automatische afwijkingsmail — vul de echte adressen in:
+  MAIL_KWALITEIT: "kwaliteit@voorbeeld.nl",
+  MAIL_INKOOP: "inkoopvlees@voorbeeld.nl",
+  MAIL_BEDRIJFSBUREAU: "bedrijfsbureau@voorbeeld.nl",
 };
 const GEBRUIKT_SUPABASE = !!(CONFIG.SUPABASE_URL && CONFIG.SUPABASE_ANON_KEY);
 // AI-extractie: externe endpoint indien ingevuld, anders de ingebouwde Claude-assistent.
@@ -164,6 +178,7 @@ class SupabaseOpslag {
   async insertLeverancier(naam){ const {error}=await this.sb.from("leverancier").insert({naam}); if(error && !String(error.message).includes("duplicate")) throw new Error(error.message); }
   async deleteLeverancier(naam){ const {error}=await this.sb.from("leverancier").delete().eq("naam",naam); if(error) throw new Error(error.message); }
   async insertRegistratie(r){ const {error}=await this.sb.from("registratie").insert(r); if(error) throw new Error(error.message); }
+  async verwijderRegistratie(id){ const {error}=await this.sb.from("registratie").delete().eq("id",id); if(error) throw new Error(error.message); }
   async verwijderSpec(id, artikelnummer){
     const {data}=await this.sb.from("artikel").select("actieve_specversie_id").eq("artikelnummer",artikelnummer).single();
     if(data && data.actieve_specversie_id===id) await this.sb.from("artikel").update({actieve_specversie_id:null}).eq("artikelnummer",artikelnummer);
@@ -194,6 +209,74 @@ const jsstr = (s) => String(s ?? "").replace(/\\/g, "\\\\").replace(/'/g, "\\'")
 const EINDOORDEEL = { goedgekeurd:"Goedgekeurd", goedgekeurd_met_opmerking:"Goedgekeurd met opmerking", afgekeurd:"Afgekeurd" };
 const DIERSOORT = { rund:"Rund", varken:"Varken", overig:"Overig" };
 const BLOK = { product:"Controlepunten product", verpakking:"Verpakking en pallet", documenten:"Documentcontrole" };
+// Beoordelingsblokken in het registratieformulier (labels)
+const OORDEEL_BLOKKEN = [["product","Product"],["verpakking","Verpakking en pallet"],["documenten","Documenten"]];
+
+// Temperatuurnormen. De interne norm komt uit de spec; de wettelijke norm voor
+// vers vlees is altijd < 7 °C.
+const WETTELIJKE_TEMP_NORM = 7;
+const TEMP_PROC_INTERN = [
+  "Blokkeer de partij.",
+  "Vermeld de gemeten temperatuur in Reflex.",
+  "Meld de afwijking bij productieleiding en KAM.",
+];
+const TEMP_PROC_WETTELIJK = [
+  "Waarschuw de Kwaliteitsdienst en de bedrijfsleiding.",
+  "Weiger de partij en stuur direct retour als de chauffeur nog aanwezig is; geef de partij door aan de kwaliteitsdienst.",
+  "Is de chauffeur al weg: blokkeer het product volgens PRO 510 en stuur daarna retour; geef door aan de kwaliteitsdienst.",
+  "Stuur binnen 1 week een klacht volgens PRO 600.",
+  "De kwaliteitsdienst noteert de afwijking en de genomen acties in het dashboard.",
+];
+
+/* Haal een numerieke interne temperatuurnorm uit de spec-tekst (bv "< 5 °C" -> 5) */
+function parseTempNorm(tekst){
+  if (!tekst) return null;
+  const m = String(tekst).replace(",", ".").match(/(\d+(?:\.\d+)?)/);
+  return m ? parseFloat(m[1]) : null;
+}
+
+/* Stelt de afwijkingsmail samen. ctx: {naam, tempEisTekst, tempNorm, afwPerBlok} */
+function composeMail(reg, ctx){
+  const ontvangers = [CONFIG.MAIL_KWALITEIT, CONFIG.MAIL_INKOOP, CONFIG.MAIL_BEDRIJFSBUREAU].filter(Boolean);
+  const geaccepteerd = reg.eindoordeel !== "afgekeurd";
+  const scenario = geaccepteerd
+    ? "De levering is geaccepteerd. Dit hoeft alleen aan de leverancier gemeld te worden."
+    : "In overleg is besloten de levering NIET aan te nemen. Dit moet gecommuniceerd worden met de leverancier.";
+  const tempRegel = reg.temperatuur_gemeten != null
+    ? `${reg.temperatuur_gemeten} °C (interne norm: ${ctx.tempNorm != null ? "< " + ctx.tempNorm + " °C" : "niet in spec"}; wettelijke norm: < ${WETTELIJKE_TEMP_NORM} °C)`
+    : "niet gemeten";
+  const afwRegels = OORDEEL_BLOKKEN.map(([veld,label]) => {
+    const oordeel = reg["oordeel_" + veld];
+    if (oordeel === "afwijking") return `- ${label}: AFWIJKING — ${ctx.afwPerBlok[veld] || "(geen omschrijving)"}`;
+    if (oordeel === "akkoord") return `- ${label}: akkoord`;
+    return `- ${label}: —`;
+  }).join("\n");
+  const onderwerp = `Afwijking ingangscontrole – art. ${reg.artikelnummer}${ctx.naam ? " ("+ctx.naam+")" : ""} – ${reg.leverancier || "onbekende leverancier"}`;
+  const body =
+`Beste Kwaliteit, Inkoop vlees en Bedrijfsbureau,
+
+Bij de ingangscontrole op Ontvangst Vers is een afwijking geconstateerd.
+
+LEVERING
+Artikelnummer : ${reg.artikelnummer}${ctx.naam ? "\nArtikelnaam   : " + ctx.naam : ""}
+Leverancier   : ${reg.leverancier || "-"}
+Datum/tijd    : ${reg.datum_tijd || "-"}
+Batch/pakbon  : ${reg.batch_pakbon || "-"}
+Temperatuur   : ${tempRegel}
+THT/slachtdat.: ${reg.tht_slachtdatum || "-"}
+
+BEOORDELING
+${afwRegels}
+
+Eindoordeel   : ${EINDOORDEEL[reg.eindoordeel] || reg.eindoordeel}
+${scenario}
+
+Controleur    : ${reg.controleur || "-"}
+
+Deze mail is automatisch opgesteld door het ingangscontrolesysteem.`;
+  return { to: ontvangers.join(","), subject: onderwerp, body };
+}
+let _laatsteMail = null;  // {to, subject, body} van de laatst opgeslagen afwijkingsregistratie
 
 function vergroot(src){ $("lightbox-img").src = src; $("lightbox").classList.add("open"); }
 window.vergroot = vergroot;
@@ -294,11 +377,13 @@ async function router(){
   await ensureOpslag();
   const { delen, params } = parseRoute();
   const beheer = delen[0] === "beheer";
-  nav(beheer
+  const beheerOpen = beheer && beheerOntgrendeld();
+  nav(beheerOpen
     ? `<span class="nav-link" onclick="location.hash='#/beheer'">Beheer</span>
        <span class="nav-link" onclick="location.hash='#/beheer/registraties'">Registraties</span>
        <span class="nav-link" onclick="location.hash='#/beheer/leveranciers'">Leveranciers</span>
        <span class="nav-link" onclick="location.hash='#/'">Controleur</span>
+       <span class="nav-link" onclick="window._vergrendelBeheer()">Vergrendelen</span>
        <span class="opslagbadge">${GEBRUIKT_SUPABASE ? "Supabase" : "Lokale opslag"}</span>`
     : `<span class="nav-link" onclick="location.hash='#/beheer'">Beheer</span>`);
 
@@ -309,6 +394,8 @@ async function router(){
       if (delen[0] === "artikel") return schermSpec(delen[1]);
       return schermStart(params.get("melding")||"");
     }
+    // Beheer is afgeschermd met een toegangscode
+    if (!beheerOntgrendeld()) return schermBeheerCode(params.get("fout")||"");
     if (delen[1] === "spec") return schermSpecBewerken(delen[2], params.get("melding")||"");
     if (delen[1] === "leveranciers") return schermLeveranciers();
     if (delen[1] === "registraties") return schermRegistraties(params);
@@ -322,6 +409,33 @@ let _opslagKlaar = false;
 let _startArtikelen = [];   // actieve artikelen op het startscherm (voor lijst + zoeken)
 let _spec = null;           // huidig getoonde spec {artikelnummer, id} voor de registratieknoppen
 async function ensureOpslag(){ if (!_opslagKlaar){ await initOpslag(); _opslagKlaar = true; } }
+
+/* Beheer-toegangscode (per browsersessie onthouden) */
+function beheerOntgrendeld(){ return sessionStorage.getItem("beheer_ontgrendeld") === "1"; }
+function schermBeheerCode(fout){
+  toon(`
+    <div class="zoekblok kaart">
+      <h1>Beheer — toegangscode</h1>
+      <p>Voer de code in om het beheerscherm te openen.</p>
+      ${fout ? `<div class="melding fout">${esc(fout)}</div>` : ""}
+      <form onsubmit="event.preventDefault(); window._ontgrendelBeheer(this.code.value);">
+        <input type="password" name="code" placeholder="Code" autofocus autocomplete="off" inputmode="numeric">
+        <br><button class="knop accent" type="submit">Openen</button>
+        <a class="knop stil" href="#/">Terug</a>
+      </form>
+    </div>`);
+}
+window._ontgrendelBeheer = function(code){
+  if (String(code) === String(CONFIG.BEHEER_CODE)){
+    sessionStorage.setItem("beheer_ontgrendeld", "1");
+    router();
+  } else {
+    location.hash = "#/beheer?fout=" + encodeURIComponent("Onjuiste code.");
+    // hash verandert misschien niet -> forceer opnieuw renderen
+    router();
+  }
+};
+window._vergrendelBeheer = function(){ sessionStorage.removeItem("beheer_ontgrendeld"); location.hash = "#/"; };
 
 window.addEventListener("hashchange", router);
 window.addEventListener("load", router);
@@ -458,25 +572,60 @@ async function schermSpec(artikelnummer, openReg=false){
     ${regSectieHtml(a, spec, s.leveranciers)}`);
 
   // Registratie blijft op deze pagina staan, zodat de afspraken zichtbaar blijven
-  _spec = { artikelnummer: a.artikelnummer, id: spec.id };
+  _spec = { artikelnummer: a.artikelnummer, id: spec.id, naam: a.interne_artikelnaam || "",
+            tempEisTekst: spec.temperatuur_eis || "", tempNorm: parseTempNorm(spec.temperatuur_eis) };
   const form = $("regform");
   if (form){
     form.querySelectorAll(".radiogroep input").forEach(r => r.addEventListener("change", ()=>{
-      form.querySelectorAll(".radiogroep label").forEach(l=>{
-        const i = l.querySelector("input");
-        l.classList.toggle("sel-ok", i.value==="akkoord" && i.checked);
-        l.classList.toggle("sel-af", i.value==="afwijking" && i.checked);
+      form.querySelectorAll(".radiogroep").forEach(groep=>{
+        groep.querySelectorAll("label").forEach(l=>{
+          const i = l.querySelector("input");
+          l.classList.toggle("sel-ok", i.value==="akkoord" && i.checked);
+          l.classList.toggle("sel-af", i.value==="afwijking" && i.checked);
+        });
+        // Toon de omschrijving alleen voor het onderdeel dat op Afwijking staat
+        const afwijkt = groep.querySelector('input[value="afwijking"]').checked;
+        const blok = $("afw-" + groep.dataset.veld);
+        if (blok) blok.style.display = afwijkt ? "block" : "none";
       });
-      $("afwijking-blok").style.display = form.querySelectorAll('input[value="afwijking"]:checked').length>0 ? "block" : "none";
     }));
     form.addEventListener("submit", (e)=>{ e.preventDefault(); window._regSubmit(); });
   }
   if (openReg) window._toonRegForm();
 }
 
+/* Toont de actie-procedure zodra de gemeten temperatuur een norm overschrijdt */
+window._evalueerTemp = function(){
+  const el = $("temp-input"), proc = $("temp-proc"), hint = $("temp-hint");
+  if (!el || !proc) return;
+  const raw = (el.value || "").replace(",", ".").trim();
+  proc.classList.remove("legaal");
+  if (hint) hint.classList.remove("ok");
+  if (raw === ""){ proc.style.display = "none"; return; }
+  const t = parseFloat(raw);
+  const norm = _spec ? _spec.tempNorm : null;
+  if (!isNaN(t) && t > WETTELIJKE_TEMP_NORM){
+    proc.classList.add("legaal");
+    proc.innerHTML = `<strong>Temperatuur boven de wettelijke norm (< ${WETTELIJKE_TEMP_NORM} °C) — partij weigeren.</strong>
+      <ul>${TEMP_PROC_WETTELIJK.map(x=>`<li>${esc(x)}</li>`).join("")}</ul>`;
+    proc.style.display = "block";
+  } else if (!isNaN(t) && norm != null && t > norm){
+    proc.innerHTML = `<strong>Temperatuur boven de interne norm (< ${norm} °C) — partij blokkeren.</strong>
+      <ul>${TEMP_PROC_INTERN.map(x=>`<li>${esc(x)}</li>`).join("")}</ul>`;
+    proc.style.display = "block";
+  } else {
+    proc.style.display = "none";
+    if (hint) hint.classList.add("ok");
+  }
+};
+
 /* De registratiesectie onderaan de specweergave (zelfde pagina) */
 function regSectieHtml(a, spec, leveranciers){
   const nu = new Date(Date.now() - new Date().getTimezoneOffset()*60000).toISOString().slice(0,16);
+  const tempNorm = parseTempNorm(spec.temperatuur_eis);
+  const normHint = tempNorm != null
+    ? `Interne norm uit spec: < ${tempNorm} °C. Wettelijke norm: < ${WETTELIJKE_TEMP_NORM} °C.`
+    : `Geen interne temperatuurnorm in de spec. Wettelijke norm: < ${WETTELIJKE_TEMP_NORM} °C.`;
   return `<div class="kaart" id="reg-kaart">
     <span class="sectielabel">Levering registreren</span>
     <div id="reg-start">
@@ -493,19 +642,23 @@ function regSectieHtml(a, spec, leveranciers){
       </div>
       <div class="formregel-2">
         <div><label class="veld">Batchnummer of referentie pakbon</label><input type="text" name="batch_pakbon"></div>
-        <div><label class="veld">Temperatuur bij ontvangst (°C)</label><input type="number" step="0.1" name="temperatuur_gemeten"></div>
+        <div><label class="veld">Temperatuur bij ontvangst (°C)</label>
+          <input type="number" step="0.1" name="temperatuur_gemeten" id="temp-input" oninput="window._evalueerTemp()">
+          <div class="temp-hint" id="temp-hint">${esc(normHint)}</div></div>
       </div>
+      <div id="temp-proc" class="temp-proc" style="display:none"></div>
       <label class="veld">THT of slachtdatum</label><input type="date" name="tht_slachtdatum">
       <span class="sectielabel" style="margin-top:1.2rem">Beoordeling</span>
-      ${["product:Product","verpakking:Verpakking en pallet","documenten:Documenten"].map(x=>{
-        const [veld,label] = x.split(":");
-        return `<label class="veld">${label}</label><div class="radiogroep">
+      ${OORDEEL_BLOKKEN.map(([veld,label])=>`
+        <label class="veld">${label}</label>
+        <div class="radiogroep" data-veld="${veld}">
           <label><input type="radio" name="oordeel_${veld}" value="akkoord"> Akkoord</label>
-          <label><input type="radio" name="oordeel_${veld}" value="afwijking"> Afwijking</label></div>`;
-      }).join("")}
-      <div id="afwijking-blok" style="display:none">
-        <label class="veld">Korte omschrijving van de afwijking</label><textarea name="afwijking_omschrijving"></textarea>
-      </div>
+          <label><input type="radio" name="oordeel_${veld}" value="afwijking"> Afwijking</label>
+        </div>
+        <div class="afwijking-blok" id="afw-${veld}" style="display:none">
+          <label class="veld">Omschrijving afwijking — ${label.toLowerCase()}</label>
+          <textarea name="afw_${veld}" placeholder="Wat wijkt af bij ${label.toLowerCase()}?"></textarea>
+        </div>`).join("")}
       <label class="veld">Eindoordeel</label>
       <select name="eindoordeel"><option value="">— Kies eindoordeel —</option>
         ${Object.entries(EINDOORDEEL).map(([k,v])=>`<option value="${k}">${v}</option>`).join("")}</select>
@@ -540,36 +693,77 @@ window._regSubmit = async function(){
   const form = $("regform");
   if (!form || !_spec) return;
   const g = (n)=>(form[n]?.value||"").trim();
-  const oordelen = [g("oordeel_product"), g("oordeel_verpakking"), g("oordeel_documenten")];
+  const afwPerBlok = { product:g("afw_product"), verpakking:g("afw_verpakking"), documenten:g("afw_documenten") };
+  const oordelen = { product:g("oordeel_product"), verpakking:g("oordeel_verpakking"), documenten:g("oordeel_documenten") };
+
   let fout = "";
-  if (!oordelen.every(o=>o==="akkoord"||o==="afwijking")) fout = "Kies bij elk controleblok Akkoord of Afwijking.";
-  else if (oordelen.includes("afwijking") && !g("afwijking_omschrijving")) fout = "Vul een korte omschrijving van de afwijking in.";
-  else if (!EINDOORDEEL[g("eindoordeel")]) fout = "Kies een eindoordeel.";
-  else if (!g("controleur")) fout = "Vul de naam of initialen van de controleur in.";
+  for (const [veld,label] of OORDEEL_BLOKKEN){
+    if (oordelen[veld] !== "akkoord" && oordelen[veld] !== "afwijking"){ fout = `Kies bij "${label}" Akkoord of Afwijking.`; break; }
+    if (oordelen[veld] === "afwijking" && !afwPerBlok[veld]){ fout = `Vul de omschrijving van de afwijking bij "${label}" in.`; break; }
+  }
+  if (!fout && !EINDOORDEEL[g("eindoordeel")]) fout = "Kies een eindoordeel.";
+  if (!fout && !g("controleur")) fout = "Vul de naam of initialen van de controleur in.";
   const foutEl = $("reg-fout");
   if (fout){ foutEl.textContent = fout; foutEl.style.display = "block"; foutEl.scrollIntoView({ behavior:"smooth", block:"center" }); return; }
   foutEl.style.display = "none";
+
+  // Combineer de per-onderdeel omschrijvingen tot één tekst voor opslag en overzicht
+  const afwijking_omschrijving = OORDEEL_BLOKKEN
+    .filter(([veld]) => oordelen[veld] === "afwijking")
+    .map(([veld,label]) => `${label}: ${afwPerBlok[veld]}`)
+    .join(" | ");
 
   const reg = {
     datum_tijd: g("datum_tijd").replace("T"," "), artikelnummer: _spec.artikelnummer, specversie_id: _spec.id,
     leverancier: g("leverancier"), batch_pakbon: g("batch_pakbon"),
     temperatuur_gemeten: g("temperatuur_gemeten") ? parseFloat(g("temperatuur_gemeten").replace(",",".")) : null,
     tht_slachtdatum: g("tht_slachtdatum"),
-    oordeel_product: oordelen[0], oordeel_verpakking: oordelen[1], oordeel_documenten: oordelen[2],
-    afwijking_omschrijving: g("afwijking_omschrijving"), eindoordeel: g("eindoordeel"), controleur: g("controleur"),
+    oordeel_product: oordelen.product, oordeel_verpakking: oordelen.verpakking, oordeel_documenten: oordelen.documenten,
+    afwijking_omschrijving, eindoordeel: g("eindoordeel"), controleur: g("controleur"),
   };
   try {
     if (GEBRUIKT_SUPABASE){ await store.insertRegistratie(reg); }
     else { const s = await store.alles(); reg.id = s.volgnr++; reg.aangemaakt_op = new Date().toISOString(); s.registraties.push(reg); await store.bewaar(s); }
   } catch(e){ foutEl.textContent = "Opslaan mislukt: " + e.message; foutEl.style.display = "block"; return; }
 
+  const afwijkingAanwezig = Object.values(oordelen).includes("afwijking");
+  let mailHtml = "";
+  if (afwijkingAanwezig){
+    _laatsteMail = composeMail(reg, { naam:_spec.naam, tempEisTekst:_spec.tempEisTekst, tempNorm:_spec.tempNorm, afwPerBlok });
+    const mailto = `mailto:${_laatsteMail.to}?subject=${encodeURIComponent(_laatsteMail.subject)}&body=${encodeURIComponent(_laatsteMail.body)}`;
+    const preview = `Aan: ${_laatsteMail.to}\nOnderwerp: ${_laatsteMail.subject}\n\n${_laatsteMail.body}`;
+    mailHtml = `<div class="mailkaart">
+      <strong>Afwijkingsmail</strong>
+      <p style="margin:.3rem 0">Er is een afwijking geregistreerd. Meld dit aan Kwaliteit, Inkoop vlees en Bedrijfsbureau.</p>
+      <div class="mailknoppen">
+        <a class="knop accent" href="${mailto}">Openen in Outlook</a>
+        <button class="knop" type="button" onclick="window._kopieerMail()">Kopiëren</button>
+      </div>
+      <div class="mailpreview">${esc(preview)}</div>
+    </div>`;
+  }
+
   form.style.display = "none";
   const klaar = $("reg-klaar");
   klaar.innerHTML = `<div class="melding">Registratie opgeslagen — eindoordeel: <strong>${EINDOORDEEL[reg.eindoordeel]}</strong>. De specificatie blijft hierboven zichtbaar.</div>
-    <button class="knop accent" type="button" onclick="window._nieuweLevering()">Nog een levering registreren</button>
-    <a class="knop stil" href="#/">Naar startscherm</a>`;
+    ${mailHtml}
+    <p style="margin-top:1rem">
+      <button class="knop accent" type="button" onclick="window._nieuweLevering()">Nog een levering registreren</button>
+      <a class="knop stil" href="#/">Naar startscherm</a></p>`;
   klaar.style.display = "block";
   klaar.scrollIntoView({ behavior:"smooth", block:"center" });
+};
+
+window._kopieerMail = async function(){
+  if (!_laatsteMail) return;
+  const tekst = `Aan: ${_laatsteMail.to}\nOnderwerp: ${_laatsteMail.subject}\n\n${_laatsteMail.body}`;
+  try { await navigator.clipboard.writeText(tekst); alert("E-mail gekopieerd naar het klembord."); }
+  catch {
+    const ta = document.createElement("textarea"); ta.value = tekst; document.body.appendChild(ta); ta.select();
+    try { document.execCommand("copy"); alert("E-mail gekopieerd naar het klembord."); }
+    catch { alert("Kopiëren lukte niet. Selecteer de tekst handmatig."); }
+    ta.remove();
+  }
 };
 
 window._nieuweLevering = function(){ if (_spec) schermSpec(_spec.artikelnummer, true); };
@@ -717,10 +911,14 @@ window._upload = async function(){
 async function extraheerMetClaude(pdfTekst){
   const tekst = (pdfTekst || "").slice(0, 24000);
   if (!tekst.trim()) throw new Error("geen tekst in de PDF gevonden");
-  const systeem = "Je bent een assistent die Nederlandse productspecificaties voor vlees uitleest "
-    + "voor de ingangscontrole. Je krijgt de ruwe tekst van een specificatie-PDF. "
+  const systeem = "Je bent een assistent die productspecificaties voor vlees uitleest "
+    + "voor de ingangscontrole. De specificatie kan in het Nederlands of Engels zijn. "
+    + "Je krijgt de ruwe tekst van een specificatie-PDF. "
     + "Haal de gevraagde velden er zo nauwkeurig mogelijk uit. Gebruik exact de tekst uit de "
     + "specificatie; verzin niets. Laat een veld leeg (\"\" of []) als het niet in de tekst staat. "
+    + "Let bij 'temperatuur_eis' op de temperatuureis bij ontvangst/levering, bijvoorbeeld "
+    + "'Temperatuur < 5 gr. C' of 'Temperature < 5 degrees Celsius'. Neem die letterlijk over. "
+    + "Staat er geen temperatuureis in de specificatie, laat 'temperatuur_eis' dan leeg. "
     + "Antwoord UITSLUITEND met geldige JSON, zonder uitleg en zonder code-fences.";
   const schema = `{
   "artikelnummer": string,
@@ -992,6 +1190,16 @@ window._verwijderSpec = async function(specId){
   router();
 };
 
+/* Eén registratie uit het overzicht verwijderen */
+window._verwijderRegistratie = async function(id){
+  if (!confirm("Deze registratie definitief verwijderen?")) return;
+  try {
+    if (GEBRUIKT_SUPABASE){ await store.verwijderRegistratie(isNaN(+id) ? id : +id); }
+    else { const s = await store.alles(); s.registraties = s.registraties.filter(r => String(r.id) !== String(id)); await store.bewaar(s); }
+  } catch(e){ alert("Verwijderen mislukt: " + e.message); return; }
+  router();
+};
+
 async function schermRegistraties(params){
   const s = await store.alles();
   const f = { van:params.get("van")||"", tot:params.get("tot")||"", artikelnummer:params.get("artikelnummer")||"",
@@ -1033,7 +1241,7 @@ async function schermRegistraties(params){
       ${Object.entries(perLev).sort().map(([n,st])=>`<tr><td>${esc(n)}</td><td>${st.totaal}</td><td>${st.afgekeurd}</td><td>${st.pct}%</td></tr>`).join("")}
       </table></div>`:""}
     <div class="kaart">${rijen.length?`<table class="lijst">
-      <tr><th>Datum/tijd</th><th>Artikel</th><th>Leverancier</th><th>Batch/pakbon</th><th>Temp</th><th>P/V/D</th><th>Eindoordeel</th><th>Controleur</th></tr>
+      <tr><th>Datum/tijd</th><th>Artikel</th><th>Leverancier</th><th>Batch/pakbon</th><th>Temp</th><th>P/V/D</th><th>Eindoordeel</th><th>Controleur</th><th></th></tr>
       ${rijen.map(r=>`<tr>
         <td>${esc(r.datum_tijd)}</td>
         <td>${esc(r.artikelnummer)}</td>
@@ -1045,7 +1253,8 @@ async function schermRegistraties(params){
         <td>${r.eindoordeel==="goedgekeurd"?`<span class="badge goed">Goedgekeurd</span>`
              :r.eindoordeel==="goedgekeurd_met_opmerking"?`<span class="badge matig">Goedgekeurd met opmerking</span>`
              :`<span class="badge fout">Afgekeurd</span>`}</td>
-        <td>${esc(r.controleur)}</td></tr>`).join("")}
+        <td>${esc(r.controleur)}</td>
+        <td><button class="knop klein gevaar" onclick="window._verwijderRegistratie('${r.id}')">Verwijderen</button></td></tr>`).join("")}
       </table>`:`<p>Geen registraties gevonden voor deze filters.</p>`}</div>`);
   $("filter").addEventListener("submit", (e)=>{ e.preventDefault();
     const p = new URLSearchParams();
