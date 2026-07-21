@@ -126,8 +126,11 @@ kiest hieruit bij het registreren.
     langere periode), gesplitst op eindoordeel (groen = Goedgekeurd, geel =
     Geaccepteerd met tekortkoming, koraal = Afgekeurd). Beweeg met de muis over een
     kolomdeel voor de aantallen.
-  - **Afwijkingen per onderdeel** — staafdiagram dat toont waar de tekortkomingen
-    zitten (Product / Verpakking en pallet / Documenten).
+  - **Afwijkingen per type** — staafdiagram dat toont waar de tekortkomingen
+    zitten: Product / Verpakking en pallet / Documenten (uit de beoordeling per
+    onderdeel) plus **Temperatuur** (meting boven de interne of wettelijke norm)
+    en **THT / slachtdatum** (levering ouder dan de spec toestaat). Deze laatste
+    twee worden automatisch afgeleid uit de meetwaarden en de norm in de spec.
 - **Afkeur per leverancier** — tabel met afkeurpercentage per leverancier.
 - **Exporteren (Excel)** — alle registraties in platte kolommen, geschikt voor draaitabellen.
 - **Verwijderen** per registratie.

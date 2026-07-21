@@ -146,6 +146,11 @@ const doc = new Document({
       h2("Belangrijk voor de automatische controles"),
       bullet([ t("Temperatuureis", { bold: true }), t(" → de interne temperatuurnorm (bijv. < 5 °C). Leeg laten als de spec geen temperatuur noemt; dan geldt alleen < 7 °C.") ]),
       bullet([ t("THT / max. dagen na slachting", { bold: true }), t(" → bijv. “max 4 dagen na slachting”. Hieruit berekent het systeem of een levering te oud is.") ]),
+      h2("Registraties bekijken — dashboard"),
+      p([ t("Het Registraties-scherm heeft een dashboard met twee grafieken die meebewegen met de ingestelde filters:") ]),
+      bullet([ t("Kwaliteit in de tijd", { bold: true }), t(" — gestapelde kolommen per dag (of per week bij een langere periode), gesplitst op eindoordeel (groen = Goedgekeurd, geel = Geaccepteerd met tekortkoming, koraal = Afgekeurd).") ]),
+      bullet([ t("Afwijkingen per type", { bold: true }), t(" — Product / Verpakking en pallet / Documenten, plus Temperatuur (meting boven de interne of wettelijke norm) en THT / slachtdatum (levering ouder dan de spec toestaat). Deze laatste twee worden automatisch afgeleid uit de meetwaarden en de norm in de spec.") ]),
+
       h2("Overige beheertaken"),
       bullet([ t("Versiebeheer", { bold: true }), t(": oude versies blijven bewaard; registraties verwijzen naar de destijds actieve versie.") ]),
       bullet([ t("Verwijderen", { bold: true }), t(": artikelen/specificaties per rij of op het bewerkscherm; registraties in het overzicht. Eerdere registraties blijven bewaard.") ]),

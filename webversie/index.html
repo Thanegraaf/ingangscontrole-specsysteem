@@ -1298,13 +1298,37 @@ window._verwijderRegistratie = async function(id){
 const _EIND_KLEUR = { goedgekeurd:"#5a8a34", goedgekeurd_met_opmerking:"#E0A423", afgekeurd:"#E8654A" };
 const _EIND_LABEL = { goedgekeurd:"Goedgekeurd", goedgekeurd_met_opmerking:"Geaccepteerd met tekortkoming", afgekeurd:"Afgekeurd" };
 
-/* Grafiek 1 — waar zitten de afwijkingen? (horizontale staven per onderdeel) */
-function _grafiekOnderdeel(rijen){
-  const cats = [["oordeel_product","Product"],["oordeel_verpakking","Verpakking en pallet"],["oordeel_documenten","Documenten"]];
-  const data = cats.map(([v,l])=>({ l, n: rijen.filter(r=>r[v]==="afwijking").length }));
-  const totAfw = data.reduce((a,d)=>a+d.n,0);
+/* Bepaalt of een registratie een temperatuur-afwijking heeft (boven interne of anders wettelijke norm) */
+function _tempAfwijking(r, sv){
+  if (r.temperatuur_gemeten == null || r.temperatuur_gemeten === "") return false;
+  const interne = sv ? parseTempNorm(sv.temperatuur_eis) : null;
+  const norm = interne != null ? interne : WETTELIJKE_TEMP_NORM;
+  return parseFloat(r.temperatuur_gemeten) > norm;
+}
+/* Bepaalt of een registratie te oud is volgens de spec (dagen na slachting > max) */
+function _thtAfwijking(r, sv){
+  const max = sv ? parseMaxDagen(sv.tht_dagen_na_slachting) : null;
+  if (max == null) return false;
+  const m = String(r.tht_slachtdatum||"").match(/slacht\s+(\d{2})-(\d{2})-(\d{4})/i);
+  if (!m) return false;
+  const slachtIso = `${m[3]}-${m[2]}-${m[1]}`;
+  const ontvangst = (r.datum_tijd||"").slice(0,10);
+  const dagen = dagenTussen(slachtIso, ontvangst);
+  return dagen != null && dagen > max;
+}
+
+/* Grafiek 1 — waar zitten de afwijkingen? (horizontale staven per type) */
+function _grafiekOnderdeel(rijen, specversies){
+  const svVan = (r)=> (specversies||[]).find(x=>x.id===r.specversie_id);
+  const data = [
+    { l:"Product",            n: rijen.filter(r=>r.oordeel_product==="afwijking").length },
+    { l:"Verpakking en pallet", n: rijen.filter(r=>r.oordeel_verpakking==="afwijking").length },
+    { l:"Documenten",         n: rijen.filter(r=>r.oordeel_documenten==="afwijking").length },
+    { l:"Temperatuur",        n: rijen.filter(r=>_tempAfwijking(r, svVan(r))).length },
+    { l:"THT / slachtdatum",  n: rijen.filter(r=>_thtAfwijking(r, svVan(r))).length },
+  ];
   const max = Math.max(1, ...data.map(d=>d.n));
-  const W=380, rowH=40, top=8, labelW=118, x0=labelW+8, barMax=W-x0-34;
+  const W=380, rowH=34, top=8, labelW=128, x0=labelW+8, barMax=W-x0-30;
   const H = top + data.length*rowH + 4;
   let body="";
   data.forEach((d,i)=>{
@@ -1312,12 +1336,12 @@ function _grafiekOnderdeel(rijen){
     const w = d.n===0 ? 0 : Math.max(4, barMax * d.n/max);
     body += `<text x="${labelW}" y="${cy+4}" text-anchor="end" font-size="12" fill="#3a4033">${esc(d.l)}</text>`;
     if (w>0) body += `<rect class="mark" x="${x0}" y="${cy-9}" width="${w}" height="18" rx="4" fill="#375623"`
-      + ` data-tip="<b>${esc(d.l)}</b><br>${d.n} afwijking${d.n===1?"":"en"}"><title>${esc(d.l)}: ${d.n}</title></rect>`;
+      + ` data-tip="<b>${esc(d.l)}</b><br>${d.n} registratie${d.n===1?"":"s"} met afwijking"><title>${esc(d.l)}: ${d.n}</title></rect>`;
     body += `<text x="${x0+w+6}" y="${cy+4}" font-size="12" font-weight="700" fill="#375623">${d.n}</text>`;
   });
-  return `<div class="grafiek"><h3>Afwijkingen per onderdeel</h3>
-    <p class="sub">Waar zitten de tekortkomingen? (${totAfw} afwijking${totAfw===1?"":"en"} in totaal)</p>
-    <svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Afwijkingen per onderdeel">${body}</svg></div>`;
+  return `<div class="grafiek"><h3>Afwijkingen per type</h3>
+    <p class="sub">Aantal registraties met een afwijking, per type</p>
+    <svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Afwijkingen per type">${body}</svg></div>`;
 }
 
 function _maandag(iso){ const dt=new Date(iso+"T00:00:00"); const dag=(dt.getDay()+6)%7; dt.setDate(dt.getDate()-dag); return dt.toISOString().slice(0,10); }
@@ -1419,7 +1443,7 @@ async function schermRegistraties(params){
       <div class="teller"><div class="waarde">${afkeur}</div><div class="label">Afgekeurd</div></div>
     </div>
     ${rijen.length?`<div class="kaart" id="reg-charts"><span class="sectielabel">Dashboard</span>
-      <div class="grafiekgrid">${_grafiekTijd(rijen)}${_grafiekOnderdeel(rijen)}</div></div>`:""}
+      <div class="grafiekgrid">${_grafiekTijd(rijen)}${_grafiekOnderdeel(rijen, s.specversies)}</div></div>`:""}
     ${Object.keys(perLev).length?`<div class="kaart"><span class="sectielabel">Afkeur per leverancier</span>
       <table class="lijst"><tr><th>Leverancier</th><th>Registraties</th><th>Afgekeurd</th><th>% afkeur</th></tr>
       ${Object.entries(perLev).sort().map(([n,st])=>`<tr><td>${esc(n)}</td><td>${st.totaal}</td><td>${st.afgekeurd}</td><td>${st.pct}%</td></tr>`).join("")}
