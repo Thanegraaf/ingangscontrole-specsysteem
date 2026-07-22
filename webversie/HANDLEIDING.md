@@ -46,13 +46,20 @@ De controleur heeft twee schermen: opzoeken en de specificatie met registratie.
    - **Beoordeling per onderdeel** (Product / Verpakking en pallet / Documenten):
      kies **Akkoord** of **Afwijking**. Bij Afwijking verschijnt een
      **omschrijvingsveld voor dat specifieke onderdeel** (verplicht).
+   - **Foto's van de afwijking** (optioneel): voeg één of meer foto's toe. Ze
+     worden automatisch verkleind, verschijnen als miniatuur (klik = vergroten,
+     × = verwijderen) en worden bij de registratie bewaard.
    - **Eindoordeel**: Goedgekeurd / Geaccepteerd met tekortkoming / Afgekeurd.
-   - **Naam of initialen controleur**.
+   - **Batchnummer controleur** (het batchnummer van de controleur, niet de
+     batch/pakbon van de levering).
 3. Klik op **Opslaan**.
 4. Na opslaan zie je een **bevestigingsscherm** met het eindoordeel — en bij een
    afwijking, afkeuring of acceptatie met tekortkoming de **melding-mail** (zie 2.4).
-   De specificatie verdwijnt zodat het overzichtelijk blijft. Kies **Nog een
-   levering registreren** of **Naar startscherm**.
+   De specificatie verdwijnt zodat het overzichtelijk blijft. Kies:
+   - **Downloaden als PDF (voor opslag)** — opent de printdialoog; kies *Opslaan
+     als PDF* voor een net registratieblad (inclusief foto's) om te archiveren bij
+     de leveringsdocumenten.
+   - **Nog een levering registreren** of **Naar startscherm**.
 
 ### 2.3 Temperatuur: actie bij normoverschrijding
 Het systeem toont automatisch de juiste procedure:
@@ -70,9 +77,13 @@ afwijking, bij "Afgekeurd", of bij "Geaccepteerd met tekortkoming" — maakt het
 systeem automatisch een mail:
 - **Openen in Outlook** — opent een concept-mail aan Kwaliteit, Inkoop vlees en Bedrijfsbureau.
 - **Kopiëren** — zet de mailtekst op het klembord.
-De mail bevat de leveringsgegevens, de afwijking per onderdeel, de gemeten
-temperatuur met normen, en of de levering is **geaccepteerd** (alleen melden aan
-de leverancier) of **niet aangenomen** (moet gecommuniceerd worden).
+Het **eindoordeel staat duidelijk in het onderwerp** tussen blokhaken
+(`[AFGEKEURD]` of `[GEACCEPTEERD MET TEKORTKOMING]`) en bovenaan de mail, zodat in
+één oogopslag zichtbaar is of de levering wél of niet is aangenomen. Op het scherm
+staat het eindoordeel ook als gekleurde badge in de mailkaart. De mail bevat verder
+de leveringsgegevens, de afwijking per onderdeel, de gemeten temperatuur met normen,
+en of de levering is **geaccepteerd** (alleen melden aan de leverancier) of **niet
+aangenomen** (moet gecommuniceerd worden).
 
 ---
 
@@ -98,8 +109,18 @@ Gebruik **Artikel handmatig aanmaken** als er geen PDF is. Vul artikelnummer,
 naam en diersoort in, en werk daarna het bewerkscherm bij.
 
 ### 3.3 Versiebeheer
-Bij een nieuwe versie blijft de oude bewaard (gearchiveerd). Registraties blijven
-altijd verwijzen naar de versie die op dat moment actief was.
+Elke specificatie kan meerdere versies hebben. Klik in het **Specificaties**-scherm
+bij een artikel op **Versies** voor het versie-overzicht:
+- Alle versies met **versienummer, versiedatum en status** (Actief / Concept /
+  Gearchiveerd).
+- **Nieuwe versie maken** — maakt een **kopie van de actieve versie als concept**.
+  Werk die bij en klik op **Opslaan en activeren**; de vorige versie wordt dan
+  automatisch **gearchiveerd**.
+- **Bewerken**, **Activeren** (een oudere of concept-versie weer actief maken) en
+  **Verwijderen** per versie.
+
+De oude versie blijft altijd bewaard. **Registraties blijven verwijzen naar de
+versie die op het moment van registreren actief was**, ook na een nieuwe versie.
 
 ### 3.4 Belangrijke velden voor de automatische controles
 Vul deze in de spec goed in, want de controleur-controles gebruiken ze:
@@ -158,8 +179,10 @@ openbare locatie.
 1. Artikelnummer opzoeken.
 2. Levering registreren: datum/tijd, leverancier, batch, **temperatuur**, **THT + slachtdatum**.
 3. Let op de kleuren: **groen = binnen norm**, **rood = actie nodig** (volg de procedure op het scherm).
-4. Per onderdeel Akkoord/Afwijking + eindoordeel + je initialen → **Opslaan**.
-5. Bij een afwijking: **mail openen/kopiëren** en versturen.
+4. Per onderdeel Akkoord/Afwijking (+ eventueel **foto's**) + eindoordeel +
+   **batchnummer controleur** → **Opslaan**.
+5. Bij een afwijking: **mail openen/kopiëren** en versturen, en eventueel de
+   registratie **als PDF opslaan** voor het archief.
 
 **Beheerder — bij een nieuwe of gewijzigde spec:**
 1. PDF uploaden (of handmatig aanmaken).

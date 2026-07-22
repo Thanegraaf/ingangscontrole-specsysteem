@@ -60,10 +60,14 @@ create table if not exists registratie (
   oordeel_verpakking text default '',
   oordeel_documenten text default '',
   afwijking_omschrijving text default '',
+  afwijking_fotos text default '[]',   -- lijst van dataURL's (foto's van de afwijking)
   eindoordeel text not null,
-  controleur text default '',
+  controleur text default '',          -- batchnummer van de controleur
   aangemaakt_op timestamptz default now()
 );
+
+-- Voor installaties van vóór de foto-functie: kolom toevoegen als die nog ontbreekt.
+alter table registratie add column if not exists afwijking_fotos text default '[]';
 
 -- Row Level Security aanzetten en de anon-sleutel volledige toegang geven
 alter table artikel      enable row level security;
