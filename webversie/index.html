@@ -189,7 +189,7 @@ class SupabaseOpslag {
     for (const res of [a,s,l,r]) if (res.error) throw new Error(res.error.message);
     return {
       artikelen: a.data, specversies: s.data.map(this._parse),
-      leveranciers: l.data.map(x=>x.naam), registraties: r.data.map(this._parseReg), volgnr: 1,
+      leveranciers: l.data.map(x=>x.naam), registraties: r.data, volgnr: 1,
     };
   }
   _parse(s){
@@ -197,24 +197,13 @@ class SupabaseOpslag {
       if (typeof s[v] === "string") { try { s[v] = JSON.parse(s[v]); } catch { s[v] = []; } }
     return s;
   }
-  _parseReg(r){
-    if (typeof r.afwijking_fotos === "string") { try { r.afwijking_fotos = JSON.parse(r.afwijking_fotos); } catch { r.afwijking_fotos = []; } }
-    return r;
-  }
   // Supabase schrijft per record; deze helpers worden door de acties aangeroepen
   async upsertArtikel(a){ const {error}=await this.sb.from("artikel").upsert(a); if(error) throw new Error(error.message); }
   async insertSpec(s){ const {data,error}=await this.sb.from("specversie").insert(s).select().single(); if(error) throw new Error(error.message); return data; }
   async updateSpec(id,s){ const {error}=await this.sb.from("specversie").update(s).eq("id",id); if(error) throw new Error(error.message); }
   async insertLeverancier(naam){ const {error}=await this.sb.from("leverancier").insert({naam}); if(error && !String(error.message).includes("duplicate")) throw new Error(error.message); }
   async deleteLeverancier(naam){ const {error}=await this.sb.from("leverancier").delete().eq("naam",naam); if(error) throw new Error(error.message); }
-  async insertRegistratie(r){
-    let res = await this.sb.from("registratie").insert(r);
-    if (res.error && /afwijking_fotos/i.test(res.error.message)){   // kolom bestaat nog niet: sla registratie op zonder foto's
-      const { afwijking_fotos, ...rest } = r;
-      res = await this.sb.from("registratie").insert(rest);
-    }
-    if (res.error) throw new Error(res.error.message);
-  }
+  async insertRegistratie(r){ const {error}=await this.sb.from("registratie").insert(r); if(error) throw new Error(error.message); }
   async verwijderRegistratie(id){ const {error}=await this.sb.from("registratie").delete().eq("id",id); if(error) throw new Error(error.message); }
   async verwijderSpec(id, artikelnummer){
     const {data}=await this.sb.from("artikel").select("actieve_specversie_id").eq("artikelnummer",artikelnummer).single();
@@ -328,7 +317,7 @@ BEOORDELING
 ${afwRegels}
 
 Eindoordeel   : ${EINDOORDEEL[reg.eindoordeel] || reg.eindoordeel}
-
+${ctx.fotoAantal ? `Foto's        : ${ctx.fotoAantal} foto${ctx.fotoAantal===1?"":"'s"} van de afwijking — voeg deze toe als bijlage (of stuur de PDF mee).\n` : ""}
 Batchnr. contr: ${reg.controleur || "-"}
 
 Deze mail is automatisch opgesteld door het ingangscontrolesysteem.`;
@@ -868,19 +857,19 @@ window._regSubmit = async function(){
     tht_slachtdatum: thtDelen.join(" · "),
     oordeel_product: oordelen.product, oordeel_verpakking: oordelen.verpakking, oordeel_documenten: oordelen.documenten,
     afwijking_omschrijving, eindoordeel: g("eindoordeel"), controleur: g("controleur"),
-    afwijking_fotos: _afwFotos.slice(),
   };
   try {
-    if (GEBRUIKT_SUPABASE){ await store.insertRegistratie({ ...reg, afwijking_fotos: JSON.stringify(reg.afwijking_fotos) }); }
+    if (GEBRUIKT_SUPABASE){ await store.insertRegistratie(reg); }
     else { const s = await store.alles(); reg.id = s.volgnr++; reg.aangemaakt_op = new Date().toISOString(); s.registraties.push(reg); await store.bewaar(s); }
   } catch(e){ foutEl.textContent = "Opslaan mislukt: " + e.message; foutEl.style.display = "block"; return; }
-  _laatsteReg = reg;
+  // Foto's worden (nog) niet opgeslagen; ze reizen alleen mee naar de PDF en de mail van déze registratie
+  _laatsteReg = { ...reg, afwijking_fotos: _afwFotos.slice() };
 
   // Mail opstellen bij een afwijking, bij afkeuring, of bij acceptatie met tekortkoming
   const maakMail = Object.values(oordelen).includes("afwijking") || reg.eindoordeel !== "goedgekeurd";
   let mailHtml = "";
   if (maakMail){
-    _laatsteMail = composeMail(reg, { naam:_spec.naam, tempEisTekst:_spec.tempEisTekst, tempNorm:_spec.tempNorm, afwPerBlok });
+    _laatsteMail = composeMail(reg, { naam:_spec.naam, tempEisTekst:_spec.tempEisTekst, tempNorm:_spec.tempNorm, afwPerBlok, fotoAantal:_afwFotos.length });
     const mailto = `mailto:${_laatsteMail.to}?subject=${encodeURIComponent(_laatsteMail.subject)}&body=${encodeURIComponent(_laatsteMail.body)}`;
     const preview = `Aan: ${_laatsteMail.to}\nOnderwerp: ${_laatsteMail.subject}\n\n${_laatsteMail.body}`;
     const oordeelKlasse = reg.eindoordeel === "afgekeurd" ? "fout" : reg.eindoordeel === "goedgekeurd_met_opmerking" ? "matig" : "goed";
@@ -892,6 +881,11 @@ window._regSubmit = async function(){
         <a class="knop accent" href="${mailto}">Openen in Outlook</a>
         <button class="knop" type="button" onclick="window._kopieerMail()">Kopiëren</button>
       </div>
+      ${_afwFotos.length ? `<div style="margin:.6rem 0 .2rem">
+        <strong style="font-size:.85rem">Foto's van de afwijking</strong>
+        <p style="margin:.2rem 0;font-size:.8rem;color:#7b8470">Een e-mail kan geen foto's automatisch meesturen. Sla ze op (rechtsklik → afbeelding opslaan) of stuur de PDF mee als bijlage.</p>
+        <div class="afw-fotos">${_afwFotos.map(src=>`<figure class="afw-thumb"><img src="${src}" alt="Foto afwijking" onclick="vergroot(this.src)"></figure>`).join("")}</div>
+      </div>` : ""}
       <div class="mailpreview">${esc(preview)}</div>
     </div>`;
   }
@@ -1018,8 +1012,7 @@ async function schermDashboard(melding, fout){
         return `<tr><td><strong>${esc(a.artikelnummer)}</strong></td><td>${esc(a.interne_artikelnaam)}</td>
         <td>${DIERSOORT[a.diersoort]||a.diersoort}</td>
         <td>${sp?`<span class="badge goed">Actief · v${esc(sp.versienummer)}</span>`:`<span class="badge neutraal">Geen actieve spec</span>`}</td>
-        <td>${sp?`<a class="knop klein" href="#/beheer/spec/${sp.id}">Bewerken</a>
-                 <a class="knop klein stil" href="#/artikel/${esc(a.artikelnummer)}">Bekijken</a>`:""}
+        <td>${sp?`<a class="knop klein" href="#/beheer/spec/${sp.id}">Bewerken</a>`:""}
             <a class="knop klein stil" href="#/beheer/versies/${esc(a.artikelnummer)}">Versies</a>
             <button class="knop klein gevaar" onclick="window._verwijderArtikel('${jsstr(a.artikelnummer)}')">Verwijderen</button></td></tr>`;
       }).join("")}</table>`:`<p>Nog geen artikelen. Upload een specificatie-PDF om te beginnen.</p>`}
@@ -1651,8 +1644,7 @@ async function schermRegistraties(params){
         <td>${r.temperatuur_gemeten!=null?esc(r.temperatuur_gemeten)+"°C":""}</td>
         <td>${[r.oordeel_product,r.oordeel_verpakking,r.oordeel_documenten].map(o=>
           o==="akkoord"?`<span class="badge goed">✓</span>`:o==="afwijking"?`<span class="badge fout">✗</span>`:`<span class="badge neutraal">–</span>`).join(" ")}
-          ${r.afwijking_omschrijving?`<br><small>${esc(r.afwijking_omschrijving)}</small>`:""}
-          ${(r.afwijking_fotos&&r.afwijking_fotos.length)?`<br>${r.afwijking_fotos.map(src=>`<img src="${src}" class="mini-thumb" alt="Foto afwijking" onclick="vergroot(this.src)">`).join("")}`:""}</td>
+          ${r.afwijking_omschrijving?`<br><small>${esc(r.afwijking_omschrijving)}</small>`:""}</td>
         <td>${r.eindoordeel==="goedgekeurd"?`<span class="badge goed">Goedgekeurd</span>`
              :r.eindoordeel==="goedgekeurd_met_opmerking"?`<span class="badge matig">Geaccepteerd met tekortkoming</span>`
              :`<span class="badge fout">Afgekeurd</span>`}</td>

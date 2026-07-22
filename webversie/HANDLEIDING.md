@@ -47,8 +47,10 @@ De controleur heeft twee schermen: opzoeken en de specificatie met registratie.
      kies **Akkoord** of **Afwijking**. Bij Afwijking verschijnt een
      **omschrijvingsveld voor dat specifieke onderdeel** (verplicht).
    - **Foto's van de afwijking** (optioneel): voeg één of meer foto's toe. Ze
-     worden automatisch verkleind, verschijnen als miniatuur (klik = vergroten,
-     × = verwijderen) en worden bij de registratie bewaard.
+     worden automatisch verkleind en verschijnen als miniatuur (klik = vergroten,
+     × = verwijderen). De foto's komen in de **PDF** en worden getoond bij de
+     **melding-mail**. *(Ze worden vooralsnog niet in het systeem opgeslagen; die
+     optie kan later worden toegevoegd.)*
    - **Eindoordeel**: Goedgekeurd / Geaccepteerd met tekortkoming / Afgekeurd.
    - **Batchnummer controleur** (het batchnummer van de controleur, niet de
      batch/pakbon van de levering).
@@ -77,6 +79,8 @@ afwijking, bij "Afgekeurd", of bij "Geaccepteerd met tekortkoming" — maakt het
 systeem automatisch een mail:
 - **Openen in Outlook** — opent een concept-mail aan Kwaliteit, Inkoop vlees en Bedrijfsbureau.
 - **Kopiëren** — zet de mailtekst op het klembord.
+- **Foto's** van de afwijking worden onder de knoppen getoond. Een e-mail kan foto's
+  niet automatisch meesturen; sla ze op of stuur de **PDF** als bijlage mee.
 Het **eindoordeel staat duidelijk in het onderwerp** tussen blokhaken
 (`[AFGEKEURD]` of `[GEACCEPTEERD MET TEKORTKOMING]`) en bovenaan de mail, zodat in
 één oogopslag zichtbaar is of de levering wél of niet is aangenomen. Op het scherm

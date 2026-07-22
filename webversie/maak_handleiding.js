@@ -123,7 +123,7 @@ const doc = new Document({
       bullet([ t("Temperatuur bij ontvangst", { bold: true }), t(" — onder het veld staan de interne norm (spec) en de wettelijke norm (< 7 °C). Bij overschrijding verschijnt automatisch de actie-procedure.") ], 1),
       bullet([ t("THT en Slachtdatum", { bold: true }), t(" — het systeem berekent automatisch de dagen na slachting en toont of dit binnen de norm (groen) of te oud (rood) is.") ], 1),
       bullet([ t("Beoordeling per onderdeel", { bold: true }), t(" (Product / Verpakking en pallet / Documenten): Akkoord of Afwijking. Bij Afwijking verschijnt een omschrijvingsveld voor dát onderdeel (verplicht).") ], 1),
-      bullet([ t("Foto's van de afwijking", { bold: true }), t(" (optioneel): één of meer foto's toevoegen; ze worden verkleind, als miniatuur getoond en bij de registratie bewaard.") ], 1),
+      bullet([ t("Foto's van de afwijking", { bold: true }), t(" (optioneel): één of meer foto's toevoegen; ze worden verkleind, als miniatuur getoond en komen in de PDF en bij de melding-mail. (Worden vooralsnog niet in het systeem opgeslagen.)") ], 1),
       bullet([ t("Eindoordeel", { bold: true }), t(": Goedgekeurd / Geaccepteerd met tekortkoming / Afgekeurd; en het batchnummer van de controleur (niet de batch/pakbon van de levering).") ], 1),
       nummer([ t("Klik op "), t("Opslaan", { bold: true }), t(". Je ziet een schoon bevestigingsscherm met het eindoordeel — en bij een melding de mail. Bij een afwijking kun je de registratie ook "), t("Downloaden als PDF", { bold: true }), t(" (inclusief foto's) om te archiveren.") ]),
 
@@ -135,6 +135,7 @@ const doc = new Document({
       p([ t("Bij elke registratie die géén schone goedkeuring is (afwijking, Afgekeurd of Geaccepteerd met tekortkoming) maakt het systeem automatisch een mail aan Kwaliteit, Inkoop vlees en Bedrijfsbureau:") ]),
       bullet([ t("Openen in Outlook", { bold: true }), t(" — opent een concept-mail.") ]),
       bullet([ t("Kopiëren", { bold: true }), t(" — zet de mailtekst op het klembord.") ]),
+      bullet([ t("Foto's", { bold: true }), t(" van de afwijking worden onder de knoppen getoond. Een e-mail kan foto's niet automatisch meesturen; sla ze op of stuur de PDF als bijlage mee.") ]),
       p([ t("Het eindoordeel staat duidelijk in het onderwerp tussen blokhaken ("), t("[AFGEKEURD]", { bold: true }), t(" of "), t("[GEACCEPTEERD MET TEKORTKOMING]", { bold: true }), t(") en bovenaan de mail, en op het scherm als gekleurde badge. De mail bevat verder de leveringsgegevens, de afwijking per onderdeel, de gemeten temperatuur met normen, en of de levering is geaccepteerd (alleen melden aan de leverancier) of niet aangenomen (moet gecommuniceerd worden).") ]),
 
       chip("Voor de Beheerder"),
