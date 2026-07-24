@@ -1,0 +1,159 @@
+{% extends "base.html" %}
+{% block titel %}Bewerken — {{ spec.artikelnummer }}{% endblock %}
+{% block nav %}
+<a href="/beheer" class="nav-link">Beheer</a>
+<a href="/" class="nav-link">Controleur</a>
+{% endblock %}
+{% block inhoud %}
+<h1>Specificatie bewerken — {{ spec.artikelnummer }}</h1>
+<p>
+  Status:
+  {% if spec.status == 'actief' %}<span class="badge goed">Actief</span>
+  {% elif spec.status == 'concept' %}<span class="badge matig">Concept — nog niet zichtbaar voor de controleur</span>
+  {% else %}<span class="badge neutraal">Gearchiveerd</span>{% endif %}
+  {% if spec.bron_pdf %} · <a href="/media/{{ spec.bron_pdf }}" target="_blank">Bron-PDF openen</a>{% endif %}
+</p>
+{% if melding %}<div class="melding">{{ melding }}</div>{% endif %}
+
+<form method="post" action="/beheer/spec/{{ spec.id }}">
+
+  <div class="kaart">
+    <span class="sectielabel">Artikel</span>
+    <div class="formregel-2">
+      <div>
+        <label class="veld">Artikelnummer</label>
+        <input type="text" value="{{ spec.artikelnummer }}" disabled>
+      </div>
+      <div>
+        <label class="veld">Interne artikelnaam</label>
+        <input type="text" name="interne_artikelnaam" value="{{ artikel.interne_artikelnaam }}">
+      </div>
+    </div>
+    <div class="formregel-2">
+      <div>
+        <label class="veld">Diersoort</label>
+        <select name="diersoort">
+          {% for k, v in diersoort_labels.items() %}
+          <option value="{{ k }}" {% if artikel.diersoort == k %}selected{% endif %}>{{ v }}</option>
+          {% endfor %}
+        </select>
+      </div>
+    </div>
+  </div>
+
+  <div class="kaart">
+    <span class="sectielabel">Identificatie</span>
+    <div class="formregel-2">
+      <div><label class="veld">Versienummer</label><input type="text" name="versienummer" value="{{ spec.versienummer }}"></div>
+      <div><label class="veld">Versiedatum</label><input type="text" name="versiedatum" value="{{ spec.versiedatum }}"></div>
+      <div><label class="veld">Herkomst</label><input type="text" name="herkomst" value="{{ spec.herkomst }}"></div>
+      <div><label class="veld">Claim / keurmerk</label><input type="text" name="claim" value="{{ spec.claim }}"></div>
+    </div>
+    <label class="veld">Ingrediëntendeclaratie</label>
+    <input type="text" name="ingredientendeclaratie" value="{{ spec.ingredientendeclaratie }}">
+  </div>
+
+  <div class="kaart">
+    <span class="sectielabel">Controlepunten product</span>
+    <div class="formregel-2">
+      <div><label class="veld">Gewicht / afmeting met tolerantie</label><input type="text" name="gewicht_afmeting_tolerantie" value="{{ spec.gewicht_afmeting_tolerantie }}"></div>
+      <div><label class="veld">Spekdikte / vettrim</label><input type="text" name="spekdikte_vettrim" value="{{ spec.spekdikte_vettrim }}"></div>
+      <div><label class="veld">Kleur</label><input type="text" name="kleur" value="{{ spec.kleur }}"></div>
+      <div><label class="veld">Temperatuureis bij ontvangst</label><input type="text" name="temperatuur_eis" value="{{ spec.temperatuur_eis }}"></div>
+      <div><label class="veld">THT / max. dagen na slachting</label><input type="text" name="tht_dagen_na_slachting" value="{{ spec.tht_dagen_na_slachting }}"></div>
+    </div>
+    <label class="veld">Snitomschrijving (één punt per regel)</label>
+    <textarea name="snitomschrijving" rows="8">{{ spec.snitomschrijving | join('\n') }}</textarea>
+  </div>
+
+  <div class="kaart">
+    <span class="sectielabel">Verpakking en pallet</span>
+    <div class="formregel-2">
+      <div><label class="veld">Verpakkingsvorm</label><input type="text" name="verpakkingsvorm" value="{{ spec.verpakkingsvorm }}"></div>
+      <div><label class="veld">Inhoud per eenheid</label><input type="text" name="inhoud_per_eenheid" value="{{ spec.inhoud_per_eenheid }}"></div>
+    </div>
+    <label class="veld">Palletopbouw</label>
+    <input type="text" name="palletopbouw" value="{{ spec.palletopbouw }}">
+  </div>
+
+  <div class="kaart">
+    <span class="sectielabel">Documentcontrole</span>
+    <label class="veld">Documenteisen (één eis per regel)</label>
+    <textarea name="documenteisen" rows="6">{{ spec.documenteisen | join('\n') }}</textarea>
+  </div>
+
+  <div class="kaart">
+    <span class="sectielabel">Microbiologische criteria</span>
+    <p>Eén criterium per regel, velden gescheiden met <code>|</code>:
+       analyse | richtwaarde | uiterste waarde einde THT | eenheid</p>
+    <textarea name="microbiologische_criteria" rows="6">{% for m in spec.microbiologische_criteria %}{{ m.analyse }} | {{ m.richtwaarde or '' }} | {{ m.uiterste_waarde or '' }} | {{ m.eenheid or '' }}
+{% endfor %}</textarea>
+  </div>
+
+  <div class="kaart">
+    <span class="sectielabel">Extra controlepunten</span>
+    <p>Eigen controlepunten die niet in de specificatie-PDF staan. Ze verschijnen in het gekozen blok.</p>
+    <div id="extra-punten">
+      {% for punt in spec.extra_controlepunten %}
+      <div class="formregel-2" style="margin-bottom:0.5rem">
+        <select name="extra_blok">
+          {% for k, v in blok_labels.items() %}
+          <option value="{{ k }}" {% if punt.blok == k %}selected{% endif %}>{{ v }}</option>
+          {% endfor %}
+        </select>
+        <input type="text" name="extra_tekst" value="{{ punt.tekst }}">
+      </div>
+      {% endfor %}
+    </div>
+    <button type="button" class="knop klein stil" onclick="extraPunt()">+ Controlepunt toevoegen</button>
+  </div>
+
+  <div class="kaart">
+    <span class="sectielabel">Foto's</span>
+    {% if fotos %}
+    <div class="fotobeheer">
+      {% for f in fotos %}
+      <div class="fotokaart">
+        <img src="/media/{{ f.bestand }}" alt="Foto" onclick="vergroot(this.src)">
+        <select name="foto_type_{{ f.id }}">
+          <option value="product" {% if f.type == 'product' %}selected{% endif %}>Productfoto</option>
+          <option value="pallet" {% if f.type == 'pallet' %}selected{% endif %}>Palletfoto</option>
+          <option value="referentietabel" {% if f.type == 'referentietabel' %}selected{% endif %}>Referentietabel</option>
+        </select>
+        <label class="verwijder"><input type="checkbox" name="foto_verwijderen_{{ f.id }}" value="1"> Verwijderen</label>
+      </div>
+      {% endfor %}
+    </div>
+    {% else %}
+    <p>Geen foto's bij deze specversie.</p>
+    {% endif %}
+  </div>
+
+  <div class="kaart">
+    <button class="knop" type="submit" name="actie" value="opslaan">Opslaan</button>
+    {% if spec.status != 'actief' %}
+    <button class="knop accent" type="submit" name="actie" value="activeren"
+            onclick="return confirm('Specificatie activeren? De controleur ziet dan deze versie.')">
+      Opslaan en activeren
+    </button>
+    {% endif %}
+    <a class="knop stil" href="/beheer">Terug naar beheer</a>
+  </div>
+</form>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  function extraPunt() {
+    const div = document.createElement('div');
+    div.className = 'formregel-2';
+    div.style.marginBottom = '0.5rem';
+    div.innerHTML = `
+      <select name="extra_blok">
+        {% for k, v in blok_labels.items() %}<option value="{{ k }}">{{ v }}</option>{% endfor %}
+      </select>
+      <input type="text" name="extra_tekst" placeholder="Omschrijving controlepunt">`;
+    document.getElementById('extra-punten').appendChild(div);
+  }
+</script>
+{% endblock %}

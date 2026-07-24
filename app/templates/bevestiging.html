@@ -1,0 +1,13 @@
+{% extends "base.html" %}
+{% block titel %}Opgeslagen{% endblock %}
+{% block inhoud %}
+<div class="zoekblok kaart">
+  <h1>Registratie opgeslagen</h1>
+  <p>De controle van artikel <strong>{{ artikelnummer }}</strong> is vastgelegd.</p>
+  <p>
+    <a class="knop accent" href="/">Naar startscherm</a>
+    <a class="knop stil" href="/artikel/{{ artikelnummer }}/registreren">Nog een levering</a>
+  </p>
+</div>
+<script>setTimeout(() => { window.location.href = "/"; }, 6000);</script>
+{% endblock %}

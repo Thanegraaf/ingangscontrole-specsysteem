@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+{% block titel %}Artikel opzoeken{% endblock %}
+{% block inhoud %}
+{% if melding %}<div class="melding fout">{{ melding }}</div>{% endif %}
+<div class="zoekblok kaart">
+  <h1>Artikel opzoeken</h1>
+  <p>Typ het artikelnummer of zoek op artikelnaam.</p>
+  <form action="/zoek" method="get">
+    <input type="text" name="q" placeholder="Bijv. 30135" autofocus autocomplete="off">
+    <br>
+    <button class="knop accent" type="submit">Zoeken</button>
+  </form>
+</div>
+{% endblock %}

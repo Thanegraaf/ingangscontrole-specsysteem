@@ -1,0 +1,97 @@
+{% extends "base.html" %}
+{% block titel %}Registraties{% endblock %}
+{% block nav %}
+<a href="/beheer" class="nav-link">Beheer</a>
+<a href="/beheer/leveranciers" class="nav-link">Leveranciers</a>
+{% endblock %}
+{% block inhoud %}
+<h1>Registraties</h1>
+
+<form method="get" action="/beheer/registraties" class="kaart">
+  <div class="filterbalk">
+    <div><label>Van</label><input type="date" name="van" value="{{ filters.van }}"></div>
+    <div><label>Tot en met</label><input type="date" name="tot" value="{{ filters.tot }}"></div>
+    <div>
+      <label>Artikelnummer</label>
+      <select name="artikelnummer">
+        <option value="">Alle</option>
+        {% for a in artikelen %}<option value="{{ a }}" {% if filters.artikelnummer == a %}selected{% endif %}>{{ a }}</option>{% endfor %}
+      </select>
+    </div>
+    <div>
+      <label>Leverancier</label>
+      <select name="leverancier">
+        <option value="">Alle</option>
+        {% for l in leveranciers %}<option value="{{ l }}" {% if filters.leverancier == l %}selected{% endif %}>{{ l }}</option>{% endfor %}
+      </select>
+    </div>
+    <div>
+      <label>Eindoordeel</label>
+      <select name="eindoordeel">
+        <option value="">Alle</option>
+        {% for k, v in eindoordeel_labels.items() %}
+        <option value="{{ k }}" {% if filters.eindoordeel == k %}selected{% endif %}>{{ v }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div>
+      <button class="knop klein" type="submit">Filteren</button>
+      <a class="knop klein accent"
+         href="/beheer/registraties/export?van={{ filters.van }}&tot={{ filters.tot }}&artikelnummer={{ filters.artikelnummer }}&leverancier={{ filters.leverancier }}&eindoordeel={{ filters.eindoordeel }}">
+        Exporteren (Excel)
+      </a>
+    </div>
+  </div>
+</form>
+
+<div class="tellers">
+  <div class="teller"><div class="waarde">{{ totaal }}</div><div class="label">Registraties</div></div>
+  <div class="teller"><div class="waarde">{{ afwijkingen }}</div><div class="label">Met afwijking</div></div>
+</div>
+
+{% if per_leverancier %}
+<div class="kaart">
+  <span class="sectielabel">Afkeur per leverancier</span>
+  <table class="lijst">
+    <tr><th>Leverancier</th><th>Registraties</th><th>Afgekeurd</th><th>% afkeur</th></tr>
+    {% for naam, s in per_leverancier.items() %}
+    <tr><td>{{ naam }}</td><td>{{ s.totaal }}</td><td>{{ s.afgekeurd }}</td><td>{{ s.percentage }}%</td></tr>
+    {% endfor %}
+  </table>
+</div>
+{% endif %}
+
+<div class="kaart">
+  {% if rijen %}
+  <table class="lijst">
+    <tr>
+      <th>Datum/tijd</th><th>Artikel</th><th>Leverancier</th><th>Batch/pakbon</th>
+      <th>Temp</th><th>Oordelen (P/V/D)</th><th>Eindoordeel</th><th>Controleur</th>
+    </tr>
+    {% for r in rijen %}
+    <tr>
+      <td>{{ r.datum_tijd }}</td>
+      <td>{{ r.artikelnummer }}{% if r.versienummer %} <small>(v{{ r.versienummer }})</small>{% endif %}</td>
+      <td>{{ r.leverancier }}</td>
+      <td>{{ r.batch_pakbon }}</td>
+      <td>{% if r.temperatuur_gemeten is not none %}{{ r.temperatuur_gemeten }}°C{% endif %}</td>
+      <td>
+        {% for o in [r.oordeel_product, r.oordeel_verpakking, r.oordeel_documenten] %}
+          {% if o == 'akkoord' %}<span class="badge goed">✓</span>{% elif o == 'afwijking' %}<span class="badge fout">✗</span>{% else %}<span class="badge neutraal">–</span>{% endif %}
+        {% endfor %}
+        {% if r.afwijking_omschrijving %}<br><small>{{ r.afwijking_omschrijving }}</small>{% endif %}
+      </td>
+      <td>
+        {% if r.eindoordeel == 'goedgekeurd' %}<span class="badge goed">Goedgekeurd</span>
+        {% elif r.eindoordeel == 'goedgekeurd_met_opmerking' %}<span class="badge matig">Goedgekeurd met opmerking</span>
+        {% else %}<span class="badge fout">Afgekeurd</span>{% endif %}
+      </td>
+      <td>{{ r.controleur }}</td>
+    </tr>
+    {% endfor %}
+  </table>
+  {% else %}
+  <p>Geen registraties gevonden voor deze filters.</p>
+  {% endif %}
+</div>
+{% endblock %}
