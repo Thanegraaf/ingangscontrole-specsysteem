@@ -1,0 +1,59 @@
+# Houdt het gratis Supabase-project actief.
+#
+# Supabase pauzeert gratis projecten na ongeveer een week zonder activiteit. Deze workflow
+# doet elke dag een kleine leesopdracht op de database, zodat het project actief blijft,
+# ook in vakanties of als het systeem een tijd niet gebruikt wordt.
+#
+# Nodig (GitHub → Settings → Secrets and variables → Actions → Repository secrets):
+#   SUPABASE_URL                bv. https://xxxx.supabase.co
+#   SUPABASE_PUBLISHABLE_KEY    de publishable key (begint met sb_publishable_)
+#
+# Mislukt een run (rode kruis onder het tabblad Actions), dan is het project niet bereikbaar:
+# controleer in Supabase of het gepauzeerd is.
+name: Supabase heartbeat
+
+on:
+  schedule:
+    - cron: "23 5 * * *"     # elke dag om 05:23 UTC
+  workflow_dispatch:          # handmatig starten kan ook (Actions → Supabase heartbeat → Run workflow)
+
+permissions:
+  actions: write             # om deze workflow ingeschakeld te houden (zie laatste stap)
+  contents: read
+
+jobs:
+  heartbeat:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Database aanroepen
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_KEY: ${{ secrets.SUPABASE_PUBLISHABLE_KEY }}
+        run: |
+          if [ -z "$SUPABASE_URL" ] || [ -z "$SUPABASE_KEY" ]; then
+            echo "::error::De secrets SUPABASE_URL en/of SUPABASE_PUBLISHABLE_KEY ontbreken."
+            exit 1
+          fi
+          URL="${SUPABASE_URL%/}"; URL="${URL%/rest/v1}"
+          for pad in "artikel?select=artikelnummer&limit=1" "registratie?select=id&limit=1"; do
+            tabel="${pad%%\?*}"
+            code=$(curl -sS -o antwoord.json -w '%{http_code}' --max-time 30 \
+              "$URL/rest/v1/$pad" -H "apikey: $SUPABASE_KEY" || true)
+            echo "$tabel: HTTP $code"
+            if [ "$code" != "200" ]; then
+              echo "::error::Supabase antwoordde met HTTP $code op tabel $tabel. Is het project gepauzeerd?"
+              cat antwoord.json || true
+              exit 1
+            fi
+          done
+          echo "Supabase is actief."
+
+      # GitHub schakelt geplande workflows in openbare repositories uit na 60 dagen zonder
+      # activiteit in de repository. Door de workflow bij elke run opnieuw in te schakelen,
+      # blijft de heartbeat doorlopen.
+      - name: Workflow ingeschakeld houden
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh api -X PUT "repos/${{ github.repository }}/actions/workflows/supabase-heartbeat.yml/enable" && echo "Workflow blijft ingeschakeld."

@@ -80,3 +80,10 @@ create policy "anon volledig artikel"     on artikel      for all using (true) w
 create policy "anon volledig specversie"  on specversie   for all using (true) with check (true);
 create policy "anon volledig leverancier" on leverancier  for all using (true) with check (true);
 create policy "anon volledig registratie" on registratie  for all using (true) with check (true);
+
+-- Toegang voor de browsersleutel (anon/publishable key). Nieuwere Supabase-projecten geven die
+-- niet meer automatisch op nieuwe tabellen ("Grant API access to new tables automatically" staat
+-- standaard uit). Zonder deze regels krijg je "permission denied for table ...".
+grant usage on schema public to anon, authenticated;
+grant select, insert, update, delete on artikel, specversie, leverancier, registratie to anon, authenticated;
+grant usage, select on all sequences in schema public to anon, authenticated;
