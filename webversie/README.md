@@ -51,7 +51,10 @@ daadwerkelijk beschikbaar is.
   (Project Settings → API Keys, begint met `sb_publishable_`).
 - Zet die twee bovenin `index.html` bij `CONFIG.SUPABASE_URL` en `CONFIG.SUPABASE_ANON_KEY`.
 - Gegevens van een oud project meenemen: Beheer → **Back-up** (zie `HANDLEIDING.md` §3.8).
-- Let op: gratis projecten pauzeren na ongeveer een week zonder gebruik (zie `HANDLEIDING.md` §4.1).
+- Let op: gratis projecten pauzeren na ongeveer een week zonder gebruik. De workflow
+  `.github/workflows/supabase-heartbeat.yml` voorkomt dat door elke dag de database aan te
+  roepen; zet daarvoor de repository-secrets `SUPABASE_URL` en `SUPABASE_PUBLISHABLE_KEY`
+  (zie `HANDLEIDING.md` §4.1).
 
 De app schakelt dan automatisch over van browser-opslag naar Supabase (te zien
 aan het badge "Supabase" rechtsboven).

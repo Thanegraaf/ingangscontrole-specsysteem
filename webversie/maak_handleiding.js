@@ -172,6 +172,7 @@ const doc = new Document({
 
       h2("Melding “Geen verbinding met de database”"),
       p([ t("Het systeem kan Supabase niet bereiken. Meestal is het Supabase-project gepauzeerd: gratis projecten worden na ongeveer "), t("een week zonder gebruik", { bold: true }), t(" automatisch gepauzeerd. Log in op supabase.com, open het project en klik op "), t("Restore project", { bold: true }), t("; na een paar minuten werkt het systeem weer (klik Opnieuw proberen). Is het project langer dan 90 dagen gepauzeerd, download dan de database-back-up, maak een nieuw project aan en zet de back-up terug.") ]),
+      p([ t("Heartbeat", { bold: true }), t(": om pauzeren te voorkomen roept een geplande taak op GitHub (Supabase heartbeat, tabblad Actions van de repository) elke dag de database aan. Daarvoor staan bij GitHub → Settings → Secrets and variables → Actions twee geheimen: SUPABASE_URL en SUPABASE_PUBLISHABLE_KEY. Verhuist het systeem naar een ander Supabase-project, werk die twee dan bij. Een rood kruis bij een run betekent dat de database niet bereikbaar was.") ]),
 
       h1("Kort stappenschema"),
       new Table({

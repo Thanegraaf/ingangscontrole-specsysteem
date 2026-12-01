@@ -201,6 +201,13 @@ proberen**). Een project dat langer dan 90 dagen gepauzeerd is, kan niet meer
 worden hersteld. Download dan in Supabase de database-back-up, maak een nieuw
 project aan en zet de back-up terug (zie 3.8).
 
+**Heartbeat:** om pauzeren te voorkomen roept een geplande taak op GitHub
+(*Supabase heartbeat*, tabblad **Actions** van de repository) elke dag de database
+aan. Daarvoor staan bij GitHub → Settings → Secrets and variables → Actions twee
+geheimen: `SUPABASE_URL` en `SUPABASE_PUBLISHABLE_KEY`. Verhuist het systeem naar
+een ander Supabase-project, werk die twee dan bij. Een rood kruis bij een run
+betekent dat de database niet bereikbaar was.
+
 ---
 
 ## 5. Kort stappenschema (ophangen bij Ontvangst Vers)
