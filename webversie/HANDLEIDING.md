@@ -160,6 +160,23 @@ kiest hieruit bij het registreren.
 - **Exporteren (Excel)** — alle registraties in platte kolommen, geschikt voor draaitabellen.
 - **Verwijderen** per registratie.
 
+### 3.8 Back-up downloaden en terugzetten
+Onderaan het **Specificaties**-scherm staat het blok **Back-up**:
+- **Back-up downloaden** — slaat alle gegevens op in één bestand
+  (`dgs-ingangscontrole-backup-JJJJ-MM-DD.json`): artikelen, specificaties met
+  foto's en alle versies, leveranciers en registraties. *Tip: doe dit maandelijks
+  en bewaar het bestand op de netwerkschijf.*
+- **Back-up terugzetten** — kies een back-up en klik **Terugzetten**. Dit werkt met:
+  - een back-up van dit systeem (`.json`), of
+  - een database-back-up die je in Supabase hebt gedownload (`.backup` of `.gz`).
+
+  De gegevens worden **toegevoegd** aan de huidige database. Zet een back-up dus
+  maar één keer terug, bij voorkeur in een lege database. Specificatieversies krijgen
+  nieuwe nummers; de koppelingen (actieve versie, registraties) worden automatisch
+  meegenomen.
+
+Hiermee verhuis je het systeem ook naar een ander Supabase-project.
+
 ---
 
 ## 4. Instellingen (voor de beheerder/ICT)
@@ -174,6 +191,15 @@ Bovenin `index.html`, in het blok **CONFIG**, staan:
 
 **Let op:** het bestand met ingevulde sleutels is intern; zet het niet op een
 openbare locatie.
+
+### 4.1 Melding "Geen verbinding met de database"
+Het systeem kan Supabase niet bereiken. Meestal is het **Supabase-project
+gepauzeerd**: gratis projecten worden na ongeveer **een week zonder gebruik**
+automatisch gepauzeerd. Oplossing: log in op supabase.com, open het project en klik
+op **Restore project**; na een paar minuten werkt het systeem weer (klik **Opnieuw
+proberen**). Een project dat langer dan 90 dagen gepauzeerd is, kan niet meer
+worden hersteld. Download dan in Supabase de database-back-up, maak een nieuw
+project aan en zet de back-up terug (zie 3.8).
 
 ---
 

@@ -179,18 +179,45 @@ class LokaleOpslag {
 
 class SupabaseOpslag {
   constructor(client){ this.sb = client; }
+  // Haalt alle rijen van een tabel op, in blokken van 1000 (de maximale grootte per verzoek bij Supabase)
+  async _alleRijen(tabel, sorteer){
+    const blok = 1000; let van = 0; const rijen = [];
+    for (;;){
+      let q = this.sb.from(tabel).select("*");
+      if (sorteer) q = q.order(sorteer);
+      const { data, error } = await q.range(van, van + blok - 1);
+      if (error) throw new Error(error.message);
+      rijen.push(...data);
+      if (data.length < blok) return rijen;
+      van += blok;
+    }
+  }
   async alles(){
-    const [a,s,l,r] = await Promise.all([
-      this.sb.from("artikel").select("*"),
-      this.sb.from("specversie").select("*"),
-      this.sb.from("leverancier").select("*").order("naam"),
-      this.sb.from("registratie").select("*"),
+    const ophalen = Promise.all([
+      this._alleRijen("artikel", "artikelnummer"),
+      this._alleRijen("specversie", "id"),
+      this._alleRijen("leverancier", "naam"),
+      this._alleRijen("registratie", "id"),
     ]);
-    for (const res of [a,s,l,r]) if (res.error) throw new Error(res.error.message);
+    // Een gepauzeerd of onbereikbaar project kan blijven hangen: na 20 seconden een duidelijke melding geven
+    const timeout = new Promise((_, nee) => setTimeout(() => nee(new Error("De database reageert niet (time-out).")), 20000));
+    const [a,s,l,r] = await Promise.race([ophalen, timeout]);
     return {
-      artikelen: a.data, specversies: s.data.map(this._parse),
-      leveranciers: l.data.map(x=>x.naam), registraties: r.data, volgnr: 1,
+      artikelen: a, specversies: s.map(this._parse),
+      leveranciers: l.map(x=>x.naam), registraties: r, volgnr: 1,
     };
+  }
+  // Bulk-helpers voor het terugzetten van een back-up
+  async upsertLeveranciers(namen){
+    if (!namen.length) return;
+    const {error}=await this.sb.from("leverancier").upsert(namen.map(naam=>({naam})), { onConflict:"naam", ignoreDuplicates:true });
+    if(error) throw new Error(error.message);
+  }
+  async insertRegistraties(rijen){
+    for (let i=0; i<rijen.length; i+=200){
+      const {error}=await this.sb.from("registratie").insert(rijen.slice(i, i+200));
+      if(error) throw new Error(error.message);
+    }
   }
   _parse(s){
     for (const v of ["snitomschrijving","documenteisen","extra_controlepunten","microbiologische_criteria","fotos"])
@@ -456,7 +483,8 @@ function parseRoute(){
 }
 
 async function router(){
-  await ensureOpslag();
+  try { await ensureOpslag(); }
+  catch(e){ nav(""); return toon(foutSchermHtml(e)); }
   const { delen, params } = parseRoute();
   const beheer = delen[0] === "beheer";
   const beheerOpen = beheer && beheerOntgrendeld();
@@ -471,20 +499,40 @@ async function router(){
   try {
     if (!beheer){
       // Controleur heeft maar twee schermen: opzoeken (met lijst) en de spec (met inline registratie)
-      if (delen[0] === "artikel" && delen[2] === "registreren") return schermSpec(delen[1], true);
-      if (delen[0] === "artikel") return schermSpec(delen[1]);
-      return schermStart(params.get("melding")||"");
+      if (delen[0] === "artikel" && delen[2] === "registreren") return await schermSpec(delen[1], true);
+      if (delen[0] === "artikel") return await schermSpec(delen[1]);
+      return await schermStart(params.get("melding")||"");
     }
     // Beheer is afgeschermd met een toegangscode
-    if (!beheerOntgrendeld()) return schermBeheerCode(params.get("fout")||"");
-    if (delen[1] === "spec") return schermSpecBewerken(delen[2], params.get("melding")||"");
-    if (delen[1] === "versies") return schermVersies(delen[2], params.get("melding")||"", params.get("fout")||"");
-    if (delen[1] === "leveranciers") return schermLeveranciers();
-    if (delen[1] === "registraties") return schermRegistraties(params);
-    return schermDashboard(params.get("melding")||"", params.get("fout")||"");
+    if (!beheerOntgrendeld()) return await schermBeheerCode(params.get("fout")||"");
+    if (delen[1] === "spec") return await schermSpecBewerken(delen[2], params.get("melding")||"");
+    if (delen[1] === "versies") return await schermVersies(delen[2], params.get("melding")||"", params.get("fout")||"");
+    if (delen[1] === "leveranciers") return await schermLeveranciers();
+    if (delen[1] === "registraties") return await schermRegistraties(params);
+    return await schermDashboard(params.get("melding")||"", params.get("fout")||"");
   } catch(e){
-    toon(`<div class="melding fout">Er ging iets mis: ${esc(e.message)}</div>`);
+    toon(foutSchermHtml(e));
   }
+}
+
+/* Duidelijke foutmelding, met uitleg als de database (Supabase) niet bereikbaar is */
+function foutSchermHtml(e){
+  const msg = String(e && e.message || e);
+  const verbinding = GEBRUIKT_SUPABASE && /time-out|fetch|network|load failed|Failed to|ERR_|paused|unavailable|\b54[0-9]\b|\b50[234]\b/i.test(msg);
+  const rechten = GEBRUIKT_SUPABASE && /permission denied|does not exist|schema cache/i.test(msg);
+  return `<div class="kaart">
+    <h1>${verbinding ? "Geen verbinding met de database" : "Er ging iets mis"}</h1>
+    ${verbinding ? `<p>Het systeem kan de database (Supabase) niet bereiken. Mogelijke oorzaken:</p>
+      <ul>
+        <li><strong>Het Supabase-project is gepauzeerd.</strong> Gratis projecten worden na ongeveer een week zonder gebruik
+            automatisch gepauzeerd. Log in op supabase.com en klik bij het project op <em>Restore</em>.</li>
+        <li>Er is geen internetverbinding.</li>
+      </ul>` : ""}
+    ${rechten ? `<p>De database is bereikbaar, maar de tabellen ontbreken of zijn niet toegankelijk.
+      Voer het databasescript (<em>supabase_schema.sql</em>) uit in Supabase → SQL Editor.</p>` : ""}
+    <div class="melding fout">Technische melding: ${esc(msg)}</div>
+    <p><button class="knop accent" type="button" onclick="location.reload()">Opnieuw proberen</button></p>
+  </div>`;
 }
 
 let _opslagKlaar = false;
@@ -1026,6 +1074,17 @@ async function schermDashboard(melding, fout){
           <option value="rund">Rund</option><option value="varken">Varken</option><option value="overig" selected>Overig</option></select></div>
         <div style="align-self:end"><button class="knop" type="submit">Aanmaken</button></div>
       </form>
+    </div>
+    <div class="kaart"><span class="sectielabel">Back-up</span>
+      <p>Download een back-up van alle gegevens: artikelen, specificaties (met foto's en alle versies), leveranciers en
+         registraties. Handig om te bewaren, of om over te zetten naar een andere database.</p>
+      <button class="knop" type="button" onclick="window._backupDownloaden()">Back-up downloaden</button>
+      <p style="margin-top:1.2rem"><strong>Back-up terugzetten.</strong> Kies een back-up van dit systeem (<em>.json</em>)
+         of een database-back-up die je uit Supabase hebt gedownload (<em>.backup</em> of <em>.gz</em>).
+         De gegevens worden <em>toegevoegd</em> aan de huidige database, dus zet een back-up maar één keer terug.</p>
+      <input type="file" id="backupinput" accept=".json,.backup,.gz,.sql">
+      <button class="knop accent" type="button" id="backupknop" onclick="window._backupTerugzetten()">Terugzetten</button>
+      <span id="backupstatus"></span>
     </div>`);
   $("handmatig").addEventListener("submit", (e)=>{ e.preventDefault();
     maakArtikelHandmatig(e.target.artikelnummer.value.trim(), e.target.interne_artikelnaam.value.trim(), e.target.diersoort.value); });
@@ -1671,6 +1730,185 @@ window._exportXlsx = function(){
   const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, "Registraties");
   const naam = "registraties_" + new Date().toISOString().slice(0,16).replace(/[-:T]/g,"") + ".xlsx";
   XLSX.writeFile(wb, naam);
+};
+
+/* ==========================================================================
+   BACK-UP — downloaden en terugzetten (ook vanuit een Supabase-databaseback-up)
+   ========================================================================== */
+const _SPEC_VELDEN = ["artikelnummer","versienummer","versiedatum","herkomst","claim","ingredientendeclaratie",
+  "gewicht_afmeting_tolerantie","spekdikte_vettrim","kleur","snitomschrijving","temperatuur_eis","tht_dagen_na_slachting",
+  "verpakkingsvorm","inhoud_per_eenheid","palletopbouw","documenteisen","extra_controlepunten","microbiologische_criteria",
+  "fotos","status","aangemaakt_op"];
+const _SPEC_JSON = ["snitomschrijving","documenteisen","extra_controlepunten","microbiologische_criteria","fotos"];
+const _REG_VELDEN = ["datum_tijd","artikelnummer","specversie_id","leverancier","batch_pakbon","temperatuur_gemeten",
+  "tht_slachtdatum","oordeel_product","oordeel_verpakking","oordeel_documenten","afwijking_omschrijving","eindoordeel",
+  "controleur","aangemaakt_op"];
+
+window._backupDownloaden = async function(){
+  try {
+    const s = await store.alles();
+    const data = { app:"dgs-ingangscontrole", formaat:1, gemaakt_op:new Date().toISOString(),
+      artikelen:s.artikelen, specversies:s.specversies, leveranciers:s.leveranciers, registraties:s.registraties };
+    const url = URL.createObjectURL(new Blob([JSON.stringify(data)], { type:"application/json" }));
+    const a = document.createElement("a");
+    a.href = url; a.download = `dgs-ingangscontrole-backup-${new Date().toISOString().slice(0,10)}.json`;
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(()=>URL.revokeObjectURL(url), 5000);
+  } catch(e){ alert("Back-up downloaden mislukt: " + e.message); }
+};
+
+/* Leest een bestand als tekst; pakt .gz automatisch uit */
+async function _leesBackupTekst(file){
+  const buf = new Uint8Array(await file.arrayBuffer());
+  if (buf[0] === 0x1f && buf[1] === 0x8b){
+    if (typeof DecompressionStream === "undefined") throw new Error("Deze browser kan geen .gz-bestanden uitpakken. Pak het bestand eerst uit (rechtsklik → Alles uitpakken).");
+    const stroom = new Blob([buf]).stream().pipeThrough(new DecompressionStream("gzip"));
+    return await new Response(stroom).text();
+  }
+  if (String.fromCharCode(...buf.slice(0,5)) === "PGDMP")
+    throw new Error("Dit is een binaire database-back-up (pg_dump custom-formaat); die kan het systeem niet zelf lezen.");
+  return new TextDecoder("utf-8").decode(buf);
+}
+
+/* Eén waarde uit een PostgreSQL COPY-regel: \N = leeg (null), backslash-escapes terugzetten */
+function _copyWaarde(v){
+  if (v === "\\N") return null;
+  return v.replace(/\\(x[0-9a-fA-F]{1,2}|[0-7]{1,3}|.)/g, (_, c) => {
+    if (c[0] === "x" && c.length > 1) return String.fromCharCode(parseInt(c.slice(1), 16));
+    if (/^[0-7]/.test(c)) return String.fromCharCode(parseInt(c, 8));
+    return ({ b:"\b", f:"\f", n:"\n", r:"\r", t:"\t", v:"\v" })[c] ?? c;
+  });
+}
+
+/* Haalt de vier tabellen uit een SQL-dump van Supabase (COPY ... FROM stdin-blokken) */
+function _leesSqlDump(tekst){
+  const tab = { artikel:[], specversie:[], leverancier:[], registratie:[] };
+  const re = /^COPY "?public"?\."?(artikel|specversie|leverancier|registratie)"? \(([^)]*)\) FROM stdin;\r?$/gm;
+  let m, gevonden = 0;
+  while ((m = re.exec(tekst))){
+    gevonden++;
+    const kolommen = m[2].split(",").map(k=>k.trim().replace(/^"|"$/g,""));
+    let start = tekst.indexOf("\n", re.lastIndex) + 1;
+    while (start > 0 && start < tekst.length){
+      let eind = tekst.indexOf("\n", start); if (eind < 0) eind = tekst.length;
+      let regel = tekst.slice(start, eind); if (regel.endsWith("\r")) regel = regel.slice(0, -1);
+      start = eind + 1;
+      if (regel === "\\.") break;
+      const velden = regel.split("\t").map(_copyWaarde);
+      const rij = {}; kolommen.forEach((k,i)=>{ rij[k] = velden[i] === undefined ? null : velden[i]; });
+      tab[m[1]].push(rij);
+    }
+    re.lastIndex = start;
+  }
+  if (!gevonden) throw new Error("In dit bestand zijn geen tabellen van het ingangscontrolesysteem gevonden.");
+  const getal = (v) => v == null || v === "" ? null : Number(v);
+  return {
+    artikelen: tab.artikel.map(a=>({ ...a, actieve_specversie_id:getal(a.actieve_specversie_id) })),
+    specversies: tab.specversie.map(sv=>({ ...sv, id:getal(sv.id) })),
+    leveranciers: tab.leverancier.map(l=>l.naam).filter(Boolean),
+    registraties: tab.registratie.map(r=>({ ...r, id:getal(r.id), specversie_id:getal(r.specversie_id),
+      temperatuur_gemeten:getal(r.temperatuur_gemeten) })),
+  };
+}
+
+function _alsLijst(v){
+  if (Array.isArray(v)) return v;
+  if (typeof v === "string"){ try { const x = JSON.parse(v); return Array.isArray(x) ? x : []; } catch { return []; } }
+  return [];
+}
+function _pak(obj, velden){ const o = {}; velden.forEach(v=>{ if (obj[v] !== undefined) o[v] = obj[v]; }); return o; }
+
+/* Zet een (genormaliseerde) back-up in de huidige opslag. Specversies krijgen nieuwe id's;
+   de verwijzingen van artikelen (actieve versie) en registraties worden daarop aangepast. */
+async function _zetBackupTerug(data, status){
+  const idMap = new Map();
+  const nieuweSpecId = (oud) => oud != null && idMap.has(String(oud)) ? idMap.get(String(oud)) : null;
+  // Elk artikel waar een spec naar verwijst moet bestaan (vreemde sleutel)
+  const artikelen = [...data.artikelen];
+  for (const sv of data.specversies)
+    if (sv.artikelnummer && !artikelen.some(a=>a.artikelnummer===sv.artikelnummer))
+      artikelen.push({ artikelnummer:sv.artikelnummer, interne_artikelnaam:"", diersoort:"overig", actieve_specversie_id:null });
+
+  if (GEBRUIKT_SUPABASE){
+    status("Leveranciers…");
+    await store.upsertLeveranciers([...new Set(data.leveranciers)]);
+    for (let i=0; i<artikelen.length; i++){
+      status(`Artikelen ${i+1}/${artikelen.length}…`);
+      const a = artikelen[i];
+      await store.upsertArtikel({ artikelnummer:a.artikelnummer, interne_artikelnaam:a.interne_artikelnaam||"", diersoort:a.diersoort||"overig" });
+    }
+    for (let i=0; i<data.specversies.length; i++){
+      status(`Specificaties ${i+1}/${data.specversies.length}…`);
+      const sv = data.specversies[i];
+      const rij = _pak(sv, _SPEC_VELDEN);
+      _SPEC_JSON.forEach(v=>{ rij[v] = JSON.stringify(_alsLijst(sv[v])); });
+      const nieuw = await store.insertSpec(rij);
+      idMap.set(String(sv.id), nieuw.id);
+    }
+    status("Actieve versies koppelen…");
+    for (const a of artikelen){
+      const id = nieuweSpecId(a.actieve_specversie_id);
+      if (id != null) await store.upsertArtikel({ artikelnummer:a.artikelnummer, actieve_specversie_id:id });
+    }
+    status(`Registraties (${data.registraties.length})…`);
+    await store.insertRegistraties(data.registraties.map(r=>({ ..._pak(r, _REG_VELDEN), specversie_id:nieuweSpecId(r.specversie_id) })));
+  } else {
+    const s = await store.alles();
+    for (const naam of data.leveranciers) if (!s.leveranciers.includes(naam)) s.leveranciers.push(naam);
+    s.leveranciers.sort();
+    for (const a of artikelen){
+      let art = s.artikelen.find(x=>x.artikelnummer===a.artikelnummer);
+      if (!art){ art = { artikelnummer:a.artikelnummer, actieve_specversie_id:null }; s.artikelen.push(art); }
+      art.interne_artikelnaam = a.interne_artikelnaam||""; art.diersoort = a.diersoort||"overig";
+    }
+    for (const sv of data.specversies){
+      const rij = _pak(sv, _SPEC_VELDEN);
+      _SPEC_JSON.forEach(v=>{ rij[v] = _alsLijst(sv[v]); });
+      rij.id = s.volgnr++; idMap.set(String(sv.id), rij.id); s.specversies.push(rij);
+    }
+    for (const a of artikelen){
+      const id = nieuweSpecId(a.actieve_specversie_id);
+      if (id != null) s.artikelen.find(x=>x.artikelnummer===a.artikelnummer).actieve_specversie_id = id;
+    }
+    for (const r of data.registraties)
+      s.registraties.push({ ..._pak(r, _REG_VELDEN), specversie_id:nieuweSpecId(r.specversie_id), id:s.volgnr++ });
+    try { await store.bewaar(s); }
+    catch(e){ throw new Error("De back-up past niet in de lokale opslag van de browser (te groot). Gebruik Supabase. (" + e.message + ")"); }
+  }
+}
+
+window._backupTerugzetten = async function(){
+  const file = $("backupinput").files[0];
+  if (!file) return alert("Kies eerst een back-upbestand.");
+  const statusEl = $("backupstatus"), knop = $("backupknop");
+  const status = (t) => { statusEl.innerHTML = ` <span class="spinner"></span> ${esc(t)}`; };
+  knop.disabled = true;
+  try {
+    status("Bestand lezen…");
+    const tekst = await _leesBackupTekst(file);
+    let data;
+    if (/^\s*\{/.test(tekst)){
+      const j = JSON.parse(tekst);
+      if (!j || !Array.isArray(j.artikelen) || !Array.isArray(j.specversies)) throw new Error("Dit is geen back-up van het ingangscontrolesysteem.");
+      data = { artikelen:j.artikelen, specversies:j.specversies, leveranciers:j.leveranciers||[], registraties:j.registraties||[] };
+    } else {
+      data = _leesSqlDump(tekst);
+    }
+    const huidig = await store.alles();
+    const nietLeeg = huidig.specversies.length || huidig.registraties.length;
+    const vraag = `Back-up terugzetten?\n\n${data.artikelen.length} artikelen, ${data.specversies.length} specificatieversies, `
+      + `${data.leveranciers.length} leveranciers en ${data.registraties.length} registraties worden toegevoegd.`
+      + (nietLeeg ? `\n\nLET OP: de huidige database bevat al gegevens (${huidig.specversies.length} specificatieversies, `
+         + `${huidig.registraties.length} registraties). Specificaties en registraties uit de back-up komen daar bij, ook als ze al bestaan.` : "");
+    if (!confirm(vraag)){ statusEl.textContent = ""; return; }
+    await _zetBackupTerug(data, status);
+    location.hash = "#/beheer?melding=" + encodeURIComponent(
+      `Back-up teruggezet: ${data.artikelen.length} artikelen, ${data.specversies.length} specificatieversies, `
+      + `${data.leveranciers.length} leveranciers en ${data.registraties.length} registraties.`);
+    router();
+  } catch(e){
+    statusEl.innerHTML = ` <span class="melding fout" style="display:inline-block">Terugzetten mislukt: ${esc(e.message)}</span>`;
+  } finally { knop.disabled = false; }
 };
 
 /* Demo-data laden voor een snelle eerste test (alleen lokale opslag, alleen als leeg) */

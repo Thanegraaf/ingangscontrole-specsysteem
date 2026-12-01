@@ -164,6 +164,15 @@ const doc = new Document({
       bullet([ t("Leveranciers", { bold: true }), t(": toevoegen/verwijderen; de controleur kiest hieruit.") ]),
       bullet([ t("Registraties", { bold: true }), t(": filteren op periode/artikel/leverancier/eindoordeel, tellers en afkeurpercentage, en Exporteren naar Excel.") ]),
 
+      h2("Back-up downloaden en terugzetten"),
+      p([ t("Onderaan het Specificaties-scherm staat het blok "), t("Back-up", { bold: true }), t(":") ]),
+      bullet([ t("Back-up downloaden", { bold: true }), t(" — slaat alle gegevens op in één bestand: artikelen, specificaties met foto's en alle versies, leveranciers en registraties. Tip: doe dit maandelijks en bewaar het bestand op de netwerkschijf.") ]),
+      bullet([ t("Back-up terugzetten", { bold: true }), t(" — kies een back-up van dit systeem (.json) of een database-back-up uit Supabase (.backup of .gz) en klik Terugzetten. De gegevens worden toegevoegd aan de huidige database; zet een back-up dus maar één keer terug, bij voorkeur in een lege database.") ]),
+      p([ t("Hiermee verhuis je het systeem ook naar een ander Supabase-project.") ]),
+
+      h2("Melding “Geen verbinding met de database”"),
+      p([ t("Het systeem kan Supabase niet bereiken. Meestal is het Supabase-project gepauzeerd: gratis projecten worden na ongeveer "), t("een week zonder gebruik", { bold: true }), t(" automatisch gepauzeerd. Log in op supabase.com, open het project en klik op "), t("Restore project", { bold: true }), t("; na een paar minuten werkt het systeem weer (klik Opnieuw proberen). Is het project langer dan 90 dagen gepauzeerd, download dan de database-back-up, maak een nieuw project aan en zet de back-up terug.") ]),
+
       h1("Kort stappenschema"),
       new Table({
         width: { size: 9360, type: WidthType.DXA },
@@ -182,6 +191,6 @@ const doc = new Document({
 });
 
 Packer.toBuffer(doc).then((buf) => {
-  fs.writeFileSync("/tmp/claude-0/-home-user-ingangscontrole-specsysteem/61411159-7fc7-597c-b947-ef27b1938745/scratchpad/Handleiding_Ingangscontrole_DGS.docx", buf);
+  fs.writeFileSync(require("path").join(__dirname, "Handleiding_Ingangscontrole_DGS.docx"), buf);
   console.log("geschreven");
 });

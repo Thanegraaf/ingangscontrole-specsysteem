@@ -43,9 +43,15 @@ daadwerkelijk beschikbaar is.
 
 ### 1. Database
 - Maak een gratis project op [supabase.com](https://supabase.com) (kies een EU-regio).
-- Open **SQL Editor**, plak `supabase_schema.sql`, klik **Run**.
-- Ga naar **Project Settings → API** en kopieer de **Project URL** en de **anon public key**.
+- Laat bij het aanmaken **Enable Data API** aangevinkt. "Grant API access to new tables
+  automatically" mag uit blijven: het schema geeft de rechten zelf.
+- Open **SQL Editor**, plak `supabase_schema.sql`, klik **Run**. Optioneel daarna
+  `supabase_seed_leveranciers.sql` voor de vaste leverancierslijst.
+- Kopieer de **Project URL** (Project Settings → Data API) en de **Publishable key**
+  (Project Settings → API Keys, begint met `sb_publishable_`).
 - Zet die twee bovenin `index.html` bij `CONFIG.SUPABASE_URL` en `CONFIG.SUPABASE_ANON_KEY`.
+- Gegevens van een oud project meenemen: Beheer → **Back-up** (zie `HANDLEIDING.md` §3.8).
+- Let op: gratis projecten pauzeren na ongeveer een week zonder gebruik (zie `HANDLEIDING.md` §4.1).
 
 De app schakelt dan automatisch over van browser-opslag naar Supabase (te zien
 aan het badge "Supabase" rechtsboven).
